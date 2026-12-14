@@ -329,6 +329,7 @@ const ro=new ResizeObserver(()=>{if(route&&!$('out').classList.contains('hide'))
   for(const r of D)byId[r.p]=r;
   st.bairros=st.bairros.filter(k=>D.some(r=>bkey(r)===k));
   $('sub').textContent=`${D.length.toLocaleString('pt-BR')} lugares da Grande Florianópolis: suplementos, naturais, academias, studios, salões, barbearias e quadras.`;
+  if(!D.some(r=>r.l)){st.list=false;$('fList').closest('label').classList.add('hide')}
   renderCity();renderAll();if(route)renderRoute(false);
 })();
 }
