@@ -369,7 +369,7 @@ function acctUI(off){
 async function sbInit(){
   if(!SB_URL||!SB_KEY)return acctUI();
   try{const m=window.supabase||await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-    sb=m.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'rv_sb'}})}
+    sb=m.createClient(SB_URL,SB_KEY,{db:{schema:(CFG.schema||'rota')},auth:{persistSession:true,autoRefreshToken:true,storageKey:'rv_sb'}})}
   catch(e){return acctUI(true)}
   try{const {data}=await sb.auth.getSession();sbUser=data&&data.session?data.session.user:null}catch(e){}
   sb.auth.onAuthStateChange((ev,ses)=>{const u=ses?ses.user:null;const ch=(u&&u.id)!==(sbUser&&sbUser.id);sbUser=u;acctUI();if(u&&ch)sync()});

@@ -9,7 +9,7 @@ O botão **Cliente** em cada parada abre o cadastro da pessoa ou empresa. A seç
 
 ## Lista online (qualquer aparelho)
 
-1. No Supabase, rode `supabase_rota_clientes.sql` no SQL Editor.
+1. No Supabase, rode `supabase_rota_clientes.sql` no SQL Editor e, em Project Settings > Data API, adicione o esquema `rota` em Exposed schemas.
 2. Em Authentication > Users, crie o seu usuário (e-mail e senha).
 3. Edite `config.js` e cole a Project URL e a chave pública (publishable ou anon). Nunca a chave secreta.
 
