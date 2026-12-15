@@ -353,7 +353,7 @@ const day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 const normW=v=>{let d=String(v||'').replace(/\D/g,'');if(!d)return'';if(!d.startsWith('55')&&(d.length===10||d.length===11))d='55'+d;return d};
 const saveCli=()=>{LS.set('clients',clients);queueSync()};
 /* ---------- sync online (Supabase) ---------- */
-const CFG=window.RV_CFG||{},SB_URL=(CFG.supabaseUrl||'').trim(),SB_KEY=(CFG.supabaseKey||'').trim(),TB='rota_clientes';
+const CFG=window.RV_CFG||{},SB_URL=(u=>{try{return u?new URL(u).origin:''}catch(e){return''}})((CFG.supabaseUrl||'').trim()),SB_KEY=(CFG.supabaseKey||'').trim(),TB='rota_clientes';
 let sb=null,sbUser=null,syncing=false,syncAgain=false,syncT=0,lastSync=0,syncErr='';
 let synced=LS.get('csync',{}),cfgUpd=+LS.get('cfgupd',0);
 const js=o=>JSON.stringify(o);
