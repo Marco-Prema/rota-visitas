@@ -461,7 +461,9 @@ document.addEventListener('click',e=>{
   if(t.id==='fDel'){if(t.textContent!=='Confirmar remoção'){t.textContent='Confirmar remoção';return}delete clients[editing];saveCli();closeForm();renderClients();if(route)renderRoute(false);return}
   if(t.id==='tplbtn'){$('tplbox').classList.toggle('hide');return}
   if(t.id==='bkbtn'){$('bkbox').classList.toggle('hide');return}
-  if(t.id==='bkcopy'){navigator.clipboard.writeText(JSON.stringify({clients,tpl,every})).then(()=>$('bkmsg').textContent=`Backup de ${Object.keys(clients).length} clientes copiado.`,()=>$('bkmsg').textContent='Não consegui copiar aqui.');return}
+  if(t.id==='bkcopy'){const txt=JSON.stringify({clients,tpl,every}),n=Object.keys(clients).length;$('bkin').value=txt;
+    const fb=()=>{$('bkin').focus();$('bkin').select();$('bkmsg').textContent=`O backup de ${n} clientes está no campo abaixo. Segure nele, escolha Selecionar tudo e copie.`};
+    try{navigator.clipboard.writeText(txt).then(()=>$('bkmsg').textContent=`Backup de ${n} clientes copiado. Ele também está no campo abaixo.`,fb)}catch(err){fb()}return}
   if(t.id==='bkrest'){try{const b=JSON.parse($('bkin').value);if(!b||typeof b.clients!=='object')throw 0;for(const k in b.clients)clients[k]={...b.clients[k],upd:Date.now()};if(b.tpl)tpl=b.tpl;if(b.every)every=+b.every;LS.set('tpl',tpl);LS.set('every',every);cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);saveCli();renderClients();$('tpl').value=tpl;$('every').value=String(every);$('bkmsg').textContent=`${Object.keys(b.clients).length} clientes restaurados.`}catch(err){$('bkmsg').textContent='Esse texto não é um backup válido.'}return}
   if(t.id==='mB'||t.id==='mP'){st.mode=t.id==='mB'?'B':'P';save();renderAll();return}
   if(t.dataset.rm){st.bairros=st.bairros.filter(k=>k!==t.dataset.rm);save();renderAll();return}
