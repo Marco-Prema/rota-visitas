@@ -396,7 +396,7 @@ async function sync(){
     synced={};for(const id in clients)synced[id]=js(clients[id]);
     LS.set('csync',synced);LS.set('clients',clients);LS.set('cfgupd',cfgUpd);lastSync=Date.now();
     renderClients();if(route)renderRoute(false);
-  }catch(e){syncErr='Não consegui atualizar a lista online agora. Os clientes estão salvos neste aparelho e eu tento de novo quando você voltar ao app.';console.warn(e)}
+  }catch(e){syncErr='Não consegui atualizar a lista online agora. Os clientes estão salvos neste aparelho e eu tento de novo quando você voltar ao app.'+((e&&(e.message||e.code))?' (detalhe: '+String(e.message||e.code).slice(0,160)+')':'');console.warn(e)}
   syncing=false;acctUI();if(syncAgain){syncAgain=false;sync()}
 }
 const dueAt=c=>day0(c.last)+every*DAY;
