@@ -61,6 +61,14 @@ li.done{opacity:.55}li.done>b{background:var(--on);color:var(--onink)}
 .dlg h3{margin:0;font-size:22px;font-weight:800}
 .dlg label{font-size:14px;color:var(--mut);display:grid;gap:4px}
 textarea{font:16px Figtree,system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:96px}
+.topcli{position:fixed;top:12px;right:12px;z-index:40;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:999px;background:#fff;color:#b3120d;font-weight:800;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.topcli b{background:#e6261f;color:#fff;border-radius:999px;min-width:24px;height:24px;display:inline-grid;place-items:center;font-size:14px;padding:0 6px}
+header div{padding-right:130px}
+.topcli b.hide{display:none}
+#clientes{scroll-margin-top:72px}
+.acct{border:2px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.acct form{display:grid;gap:8px}
+.acct .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .due{background:var(--on);color:var(--onink);border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .due a{color:inherit;font-weight:800}
 li.cli{padding:14px 0;border-bottom:1px solid var(--line)}
@@ -71,6 +79,8 @@ li.cli{padding:14px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
+<script src="config.js"></script>
+<a id="topcli" class="topcli" href="#clientes" aria-label="Ir para clientes">Clientes <b id="topn" class="hide"></b></a>
 <header><div><h1>Rota de visitas</h1><p id="sub">Carregando os lugares do mapeamento…</p></div></header>
 <main>
 <div id="due" class="due hide"></div>
@@ -144,6 +154,14 @@ li.cli{padding:14px 0;border-bottom:1px solid var(--line)}
 <section id="clientes">
 <h2><b>✓</b>Clientes</h2>
 <p class="hint">Toque em "Cliente" numa parada da rota para cadastrar. A cada período, o cliente aparece aqui com a mensagem de estoque pronta para enviar no WhatsApp.</p>
+<div id="acct" class="acct hide">
+<form id="acForm"><p class="hint" style="margin:0">Entre para guardar os clientes online e ver a mesma lista em qualquer aparelho.</p>
+<input id="acEmail" type="email" autocomplete="username" placeholder="E-mail" required>
+<input id="acPass" type="password" autocomplete="current-password" placeholder="Senha" required>
+<button id="acGo" class="main" type="submit">Entrar</button></form>
+<div id="acOn" class="row hide"><span id="acWho" style="flex:1 1 200px"></span><button id="acSync" type="button">Atualizar agora</button><button id="acOut" type="button">Sair</button></div>
+<p id="acMsg" class="hint" style="margin:6px 0 0"></p>
+</div>
 <div class="seg"><button id="newcli">Novo cliente</button><button id="tplbtn">Texto e frequência</button><button id="bkbtn">Backup</button></div>
 <div id="tplbox" class="hide" style="margin-top:10px">
 <label class="meta" for="tpl">Texto da mensagem ({nome} vira o nome do contato, {empresa} o nome da empresa)</label>
@@ -152,7 +170,7 @@ li.cli{padding:14px 0;border-bottom:1px solid var(--line)}
 <select id="every"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select>
 </div>
 <div id="bkbox" class="hide" style="margin-top:10px">
-<p class="hint">Os clientes ficam salvos neste aparelho e neste navegador. Copie o backup de vez em quando e guarde no seu WhatsApp ou nas notas; para levar a outro aparelho, cole aqui e toque em Restaurar.</p>
+<p class="hint">Sem entrar na conta, os clientes ficam salvos só neste aparelho e neste navegador. Copie o backup de vez em quando e guarde no seu WhatsApp ou nas notas; para levar a outro aparelho, cole aqui e toque em Restaurar.</p>
 <div class="seg"><button id="bkcopy">Copiar backup</button><button id="bkrest">Restaurar</button></div>
 <textarea id="bkin" placeholder="Cole aqui o backup para restaurar" style="margin-top:8px"></textarea>
 <p id="bkmsg" class="hint"></p>
@@ -333,7 +351,54 @@ let tpl=LS.get('tpl',DEFTPL),every=+LS.get('every',15);
 const DAY=864e5;
 const day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 const normW=v=>{let d=String(v||'').replace(/\D/g,'');if(!d)return'';if(!d.startsWith('55')&&(d.length===10||d.length===11))d='55'+d;return d};
-const saveCli=()=>LS.set('clients',clients);
+const saveCli=()=>{LS.set('clients',clients);queueSync()};
+/* ---------- sync online (Supabase) ---------- */
+const CFG=window.RV_CFG||{},SB_URL=(CFG.supabaseUrl||'').trim(),SB_KEY=(CFG.supabaseKey||'').trim(),TB='rota_clientes';
+let sb=null,sbUser=null,syncing=false,syncAgain=false,syncT=0,lastSync=0,syncErr='';
+let synced=LS.get('csync',{}),cfgUpd=+LS.get('cfgupd',0);
+const js=o=>JSON.stringify(o);
+function queueSync(){if(!sbUser)return;clearTimeout(syncT);syncT=setTimeout(sync,800)}
+function acctUI(off){
+  const box=$('acct');if(!SB_URL||!SB_KEY){box.classList.add('hide');return}
+  box.classList.remove('hide');
+  if(off){$('acForm').classList.add('hide');$('acOn').classList.add('hide');$('acMsg').textContent='A lista online funciona no site do app. Aqui os clientes ficam só neste navegador.';return}
+  $('acForm').classList.toggle('hide',!!sbUser);$('acOn').classList.toggle('hide',!sbUser);
+  if(sbUser){$('acWho').textContent='Lista online: '+(sbUser.email||'conectado');
+    $('acMsg').textContent=syncing?'Atualizando…':syncErr?syncErr:lastSync?'Atualizada às '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.':''}
+}
+async function sbInit(){
+  if(!SB_URL||!SB_KEY)return acctUI();
+  try{const m=window.supabase||await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    sb=m.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'rv_sb'}})}
+  catch(e){return acctUI(true)}
+  try{const {data}=await sb.auth.getSession();sbUser=data&&data.session?data.session.user:null}catch(e){}
+  sb.auth.onAuthStateChange((ev,ses)=>{const u=ses?ses.user:null;const ch=(u&&u.id)!==(sbUser&&sbUser.id);sbUser=u;acctUI();if(u&&ch)sync()});
+  acctUI();if(sbUser)sync();
+}
+async function sync(){
+  if(!sb||!sbUser)return;
+  if(syncing){syncAgain=true;return}
+  syncing=true;syncErr='';acctUI();
+  try{
+    const {data:rows,error}=await sb.from(TB).select('id,data');if(error)throw error;
+    const R={};for(const r of rows||[])R[r.id]=r.data;
+    const up=[],del=[];const rc=R._cfg;delete R._cfg;
+    if(rc&&(+rc.upd||0)>cfgUpd){tpl=rc.tpl||DEFTPL;every=+rc.every||15;cfgUpd=+rc.upd;LS.set('tpl',tpl);LS.set('every',every);$('tpl').value=tpl;$('every').value=String(every)}
+    else if(!rc||cfgUpd>(+rc.upd||0))up.push({id:'_cfg',data:{tpl,every,upd:cfgUpd}});
+    for(const id in R){const L=clients[id],S=synced[id],r=R[id];
+      if(!L){if(S)del.push(id);else clients[id]=r;continue}
+      const lj=js(L),rj=js(r);if(lj===rj)continue;
+      if(lj===S)clients[id]=r;else if(rj===S)up.push({id,data:L});else if((r.upd||0)>(L.upd||0))clients[id]=r;else up.push({id,data:L});
+    }
+    for(const id of Object.keys(clients))if(!(id in R)){if(synced[id])delete clients[id];else up.push({id,data:clients[id]})}
+    if(up.length){const {error}=await sb.from(TB).upsert(up.map(x=>({user_id:sbUser.id,id:x.id,data:x.data,updated_at:new Date().toISOString()})),{onConflict:'user_id,id'});if(error)throw error}
+    if(del.length){const {error}=await sb.from(TB).delete().in('id',del);if(error)throw error}
+    synced={};for(const id in clients)synced[id]=js(clients[id]);
+    LS.set('csync',synced);LS.set('clients',clients);LS.set('cfgupd',cfgUpd);lastSync=Date.now();
+    renderClients();if(route)renderRoute(false);
+  }catch(e){syncErr='Não consegui atualizar a lista online agora. Os clientes estão salvos neste aparelho e eu tento de novo quando você voltar ao app.';console.warn(e)}
+  syncing=false;acctUI();if(syncAgain){syncAgain=false;sync()}
+}
 const dueAt=c=>day0(c.last)+every*DAY;
 const left=c=>Math.round((dueAt(c)-day0(Date.now()))/DAY);
 const fmtD=t=>new Date(t).toLocaleDateString('pt-BR');
@@ -360,7 +425,7 @@ function submitForm(){
   const r=pid?byId[pid]:null;
   clients[editing]={id:editing,pid,emp:$('fEmp').value.trim(),nome:$('fNome').value.trim(),wa,end:$('fEnd').value.trim(),obs:$('fObs').value.trim(),
     la:r?r.la:(old&&old.la),lo:r?r.lo:(old&&old.lo),added:old?old.added:now,
-    last:old?old.last:($('fFirst').value==='now'?now-every*DAY:now),hist:old?old.hist:[]};
+    last:old?old.last:($('fFirst').value==='now'?now-every*DAY:now),hist:old?old.hist:[],upd:now};
   if(!old)clients[editing].first=clients[editing].last;
   saveCli();closeForm();renderClients();if(route)renderRoute(false);
 }
@@ -368,6 +433,7 @@ function renderClients(){
   const list=Object.values(clients).sort((a,b)=>dueAt(a)-dueAt(b));
   const due=list.filter(c=>left(c)<=0);
   const db=$('due');db.classList.toggle('hide',!due.length);
+  $('topn').textContent=due.length;$('topn').classList.toggle('hide',!due.length);$('topcli').setAttribute('aria-label',due.length?`Clientes, ${due.length} no dia da mensagem`:'Ir para clientes');
   db.innerHTML=due.length?`<span>${due.length===1?'1 cliente está':due.length+' clientes estão'} no dia da mensagem de estoque.</span><a href="#clientes">Ver clientes</a>`:'';
   $('clist').innerHTML=list.length?list.map(c=>{const l=left(c);
     const when=l<0?`<span class="late">Mensagem atrasada ${-l} ${-l===1?'dia':'dias'}</span>`:l===0?'<span class="late">Mensagem de estoque hoje</span>':`Próxima mensagem em ${l} ${l===1?'dia':'dias'} (${fmtD(dueAt(c))})`;
@@ -383,17 +449,20 @@ ${c.la!=null?`<a class="btn" href="https://waze.com/ul?ll=${c.la},${c.lo}&naviga
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,[data-go],a[data-cm]');if(!t)return;
-  if(t.dataset.cm){const c=clients[t.dataset.cm];if(c){c.hist.push(Date.now());c.last=Date.now();saveCli();setTimeout(renderClients,300)}return}
-  if(t.dataset.cu){const c=clients[t.dataset.cu];if(c&&c.hist.length){c.hist.pop();c.last=c.hist.length?c.hist[c.hist.length-1]:(c.first??c.added);saveCli();renderClients()}return}
+  if(t.dataset.cm){const c=clients[t.dataset.cm];if(c){c.hist.push(Date.now());c.last=Date.now();c.upd=Date.now();saveCli();setTimeout(renderClients,300)}return}
+  if(t.dataset.cu){const c=clients[t.dataset.cu];if(c&&c.hist.length){c.hist.pop();c.last=c.hist.length?c.hist[c.hist.length-1]:(c.first??c.added);c.upd=Date.now();saveCli();renderClients()}return}
   if(t.dataset.ce){openForm(t.dataset.ce);return}
   if(t.dataset.cli){clients[t.dataset.cli]?openForm(t.dataset.cli):openForm(null,t.dataset.cli);return}
   if(t.id==='newcli'){openForm(null,null);return}
+  if(t.id==='acSync'){sync();return}
+  if(t.id==='acOut'){if(t.textContent!=='Confirmar saída'){t.textContent='Confirmar saída';$('acMsg').textContent='Ao sair, a lista sai deste aparelho e continua salva online.';return}
+    t.textContent='Sair';sb.auth.signOut().catch(()=>{});sbUser=null;clients={};synced={};LS.set('clients',clients);LS.set('csync',synced);renderClients();if(route)renderRoute(false);acctUI();$('acMsg').textContent='Você saiu. Entre de novo para ver a lista.';return}
   if(t.id==='fCancel'){closeForm();return}
   if(t.id==='fDel'){if(t.textContent!=='Confirmar remoção'){t.textContent='Confirmar remoção';return}delete clients[editing];saveCli();closeForm();renderClients();if(route)renderRoute(false);return}
   if(t.id==='tplbtn'){$('tplbox').classList.toggle('hide');return}
   if(t.id==='bkbtn'){$('bkbox').classList.toggle('hide');return}
   if(t.id==='bkcopy'){navigator.clipboard.writeText(JSON.stringify({clients,tpl,every})).then(()=>$('bkmsg').textContent=`Backup de ${Object.keys(clients).length} clientes copiado.`,()=>$('bkmsg').textContent='Não consegui copiar aqui.');return}
-  if(t.id==='bkrest'){try{const b=JSON.parse($('bkin').value);if(!b||typeof b.clients!=='object')throw 0;clients={...clients,...b.clients};if(b.tpl)tpl=b.tpl;if(b.every)every=+b.every;LS.set('tpl',tpl);LS.set('every',every);saveCli();renderClients();$('tpl').value=tpl;$('every').value=String(every);$('bkmsg').textContent=`${Object.keys(b.clients).length} clientes restaurados.`}catch(err){$('bkmsg').textContent='Esse texto não é um backup válido.'}return}
+  if(t.id==='bkrest'){try{const b=JSON.parse($('bkin').value);if(!b||typeof b.clients!=='object')throw 0;for(const k in b.clients)clients[k]={...b.clients[k],upd:Date.now()};if(b.tpl)tpl=b.tpl;if(b.every)every=+b.every;LS.set('tpl',tpl);LS.set('every',every);cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);saveCli();renderClients();$('tpl').value=tpl;$('every').value=String(every);$('bkmsg').textContent=`${Object.keys(b.clients).length} clientes restaurados.`}catch(err){$('bkmsg').textContent='Esse texto não é um backup válido.'}return}
   if(t.id==='mB'||t.id==='mP'){st.mode=t.id==='mB'?'B':'P';save();renderAll();return}
   if(t.dataset.rm){st.bairros=st.bairros.filter(k=>k!==t.dataset.rm);save();renderAll();return}
   if(t.dataset.c){const c=t.dataset.c;st.cats=st.cats.includes(c)?st.cats.filter(x=>x!==c):[...st.cats,c];save();renderAll();return}
@@ -417,16 +486,23 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='city'){st.city=t.value;$('bq').value='';save();renderBairros();return}
   if(t.id==='fTel'||t.id==='fList'||t.id==='fVis'){st.tel=$('fTel').checked;st.list=$('fList').checked;st.vis=$('fVis').checked;save();renderAll();return}
   if(t.id==='lim'){st.lim=t.value;save();return}
-  if(t.id==='every'){every=+t.value;LS.set('every',every);renderClients();return}
+  if(t.id==='every'){every=+t.value;LS.set('every',every);cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);queueSync();renderClients();return}
   if(t.dataset.n){notes[t.dataset.n]=t.value;LS.set('notes',notes)}
 });
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='bq')renderBairros();
-  if(t.id==='tpl'){tpl=t.value||DEFTPL;LS.set('tpl',tpl);renderClients()}
+  if(t.id==='tpl'){tpl=t.value||DEFTPL;LS.set('tpl',tpl);cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);queueSync();renderClients()}
   if(t.id==='pq')pfind();
   if(t.id==='coord'){const c=parseCoord(t.value);if(c){setStart({...c,label:`coordenadas ${c.la.toFixed(4)}, ${c.lo.toFixed(4)}`});$('geomsg').classList.add('hide')}}
 });
 $('cform').addEventListener('submit',e=>{e.preventDefault();submitForm()});
+$('acForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb)return;$('acGo').disabled=true;$('acMsg').textContent='Entrando…';
+  try{const {error}=await sb.auth.signInWithPassword({email:$('acEmail').value.trim(),password:$('acPass').value});
+    if(error)$('acMsg').textContent=/invalid/i.test(error.message)?'E-mail ou senha não conferem.':'Não consegui entrar: '+error.message;else $('acPass').value=''}
+  catch(err){$('acMsg').textContent='Não consegui entrar agora. Confira a internet e tente de novo.'}
+  $('acGo').disabled=false});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueSync()});
+addEventListener('online',queueSync);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dlg').classList.contains('hide'))closeForm()});
 const ro=new ResizeObserver(()=>{if(route&&!$('out').classList.contains('hide'))drawMap(route.ids.map(id=>byId[id]).filter(Boolean))});ro.observe($('map'));
 
@@ -442,7 +518,7 @@ const ro=new ResizeObserver(()=>{if(route&&!$('out').classList.contains('hide'))
   st.bairros=st.bairros.filter(k=>D.some(r=>bkey(r)===k));
   $('sub').textContent=`${D.length.toLocaleString('pt-BR')} lugares da Grande Florianópolis: suplementos, naturais, academias, studios, salões, barbearias e quadras.`;
   if(!D.some(r=>r.l)){st.list=false;$('fList').closest('label').classList.add('hide')}
-  $('tpl').value=tpl;$('every').value=String(every);renderClients();
+  $('tpl').value=tpl;$('every').value=String(every);renderClients();sbInit();
   renderCity();renderAll();if(route)renderRoute(false);
 })();
 }
