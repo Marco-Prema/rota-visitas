@@ -296,8 +296,9 @@ function renderRoute(scroll){
   const done=stops.filter(r=>visited[r.p]).length;
   const bs=[...new Set(stops.map(r=>r.b))];
   $('sum').innerHTML=`<div><strong>${stops.length}</strong>paradas</div><div><strong>~${Math.round(route.km)} km</strong>estimados</div><div><strong>${done}</strong>visitadas</div><div><strong>${bs.length}</strong>${bs.length>1?'bairros':'bairro'}</div>`;
-  const L=[];for(let i=0;i<stops.length;i+=9)L.push(stops.slice(i,i+9));
-  $('legs').innerHTML=L.map((g,i)=>`<a class="btn ${i===0?'main':''}" href="${esc(mapsLink(g))}" target="_blank" rel="noopener">Maps: paradas ${i*9+1} a ${i*9+g.length}</a>`).join('');
+  const MAXS=10,nl=Math.ceil(stops.length/MAXS),L=[];let off=0;
+  for(let i=0;i<nl;i++){const sz=Math.ceil((stops.length-off)/(nl-i));L.push({from:off,g:stops.slice(off,off+sz)});off+=sz}
+  $('legs').innerHTML=L.map(({from,g},i)=>`<a class="btn ${i===0?'main':''}" href="${esc(mapsLink(g))}" target="_blank" rel="noopener">${nl===1?'Abrir rota no Maps':`Maps: paradas ${from+1} a ${from+g.length}`}</a>`).join('')+(nl>1?`<p class="hint" style="flex-basis:100%;margin:0">O Google Maps aceita até 10 paradas por navegação, então a rota vai em ${nl} partes. Ao chegar na última parada de uma parte, toque na próxima.</p>`:'');
   $('stops').innerHTML=stops.map((r,i)=>{const v=!!visited[r.p];const ph=r.t||r.w;
     return `<li class="stop ${v?'done':''}" id="s${i}"><b>${i+1}</b><div>
 <div class="nm">${esc(r.n)}</div>
