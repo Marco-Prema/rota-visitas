@@ -61,9 +61,14 @@ li.done{opacity:.55}li.done>b{background:var(--on);color:var(--onink)}
 .dlg h3{margin:0;font-size:22px;font-weight:800}
 .dlg label{font-size:14px;color:var(--mut);display:grid;gap:4px}
 textarea{font:16px Figtree,system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:96px}
-.topcli{position:fixed;top:12px;right:12px;z-index:40;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:999px;background:#fff;color:#b3120d;font-weight:800;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.tops{position:fixed;top:12px;right:12px;z-index:40;display:flex;gap:8px}
+.topcli{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:999px;background:#fff;color:#b3120d;font-weight:800;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .topcli b{background:#e6261f;color:#fff;border-radius:999px;min-width:24px;height:24px;display:inline-grid;place-items:center;font-size:14px;padding:0 6px}
-header div{padding-right:130px}
+header div{padding-right:230px}
+@media (max-width:520px){header div{padding-right:0;padding-top:52px}}
+#buscar{scroll-margin-top:72px}
+.cres{list-style:none;margin:8px 0 0;padding:0}
+.cres li{border-top:1px solid var(--line);padding:10px 0}
 .topcli b.hide{display:none}
 #clientes{scroll-margin-top:72px}
 .acct{border:2px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
@@ -80,7 +85,7 @@ li.cli{padding:14px 0;border-bottom:1px solid var(--line)}
 </head>
 <body>
 <script src="config.js"></script>
-<a id="topcli" class="topcli" href="#clientes" aria-label="Ir para clientes">Clientes <b id="topn" class="hide"></b></a>
+<div class="tops"><a id="topbusca" class="topcli" href="#buscar">Buscar</a><a id="topcli" class="topcli" href="#clientes" aria-label="Ir para clientes">Clientes <b id="topn" class="hide"></b></a></div>
 <header><div><h1>Rota de visitas</h1><p id="sub">Carregando os lugares do mapeamento…</p></div></header>
 <main>
 <div id="due" class="due hide"></div>
@@ -161,6 +166,12 @@ li.cli{padding:14px 0;border-bottom:1px solid var(--line)}
 <button id="acGo" class="main" type="submit">Entrar</button></form>
 <div id="acOn" class="row hide"><span id="acWho" style="flex:1 1 200px"></span><button id="acSync" type="button">Atualizar agora</button><button id="acOut" type="button">Sair</button></div>
 <p id="acMsg" class="hint" style="margin:6px 0 0"></p>
+</div>
+<div id="buscar" style="margin:10px 0">
+<label class="meta" for="cq">Buscar na lista para cadastrar como cliente</label>
+<input id="cq" type="search" placeholder="Nome, bairro, cidade ou telefone" autocomplete="off">
+<p id="cqn" class="hint hide" style="margin:6px 0 0"></p>
+<ol id="cres" class="cres"></ol>
 </div>
 <div class="seg"><button id="newcli">Novo cliente</button><button id="tplbtn">Texto e frequência</button><button id="bkbtn">Backup</button></div>
 <div id="tplbox" class="hide" style="margin-top:10px">
@@ -345,6 +356,19 @@ function pfind(){const q=un($('pq').value.trim());if(q.length<2){$('pres').class
   $('pres').classList.toggle('hide',!m.length);
   $('pres').innerHTML=m.map(r=>`<button data-s="${esc(r.p)}">${esc(r.n)} <small class="meta">· ${esc(r.b)}, ${esc(r.ci)}</small></button>`).join('');}
 
+function cfind(){const raw=$('cq').value.trim(),q=un(raw),dg=raw.replace(/\D/g,'');
+  if(q.length<2){$('cres').innerHTML='';$('cqn').classList.add('hide');return}
+  const tk=q.split(/\s+/).filter(Boolean);
+  const m=D.filter(r=>{if(dg.length>=4&&(String(r.t||'').replace(/\D/g,'').includes(dg)||String(r.w||'').replace(/\D/g,'').includes(dg)))return true;
+    const h=un([r.n,r.b,r.ci,r.a,r.c].join(' '));return tk.every(t=>h.includes(t))});
+  m.sort((a,b)=>(un(a.n).startsWith(tk[0])?0:1)-(un(b.n).startsWith(tk[0])?0:1));
+  const show=m.slice(0,20);
+  $('cqn').classList.remove('hide');$('cqn').textContent=m.length?(m.length>20?`${m.length} encontrados. Mostrando os 20 primeiros; escreva mais para filtrar.`:`${m.length} ${m.length===1?'encontrado':'encontrados'}.`):'Nada encontrado com essa busca.';
+  $('cres').innerHTML=show.map(r=>{const ph=r.w||r.t;return `<li><div class="nm">${esc(r.n)}</div>
+<div class="meta">${esc(r.c||'')}${r.c?' · ':''}${esc(r.b)} · ${esc(r.ci)}${ph?' · '+esc(ph):''}</div>${r.a?`<div class="meta">${esc(r.a)}</div>`:''}
+<div class="acts"><button data-cli="${esc(r.p)}" aria-pressed="${!!clients[r.p]}">${clients[r.p]?'Cliente ✓':'Cliente'}</button>
+<a class="btn" href="${esc(placeLink(r))}" target="_blank" rel="noopener">Maps</a></div></li>`}).join('');}
+
 /* ---------- clientes ---------- */
 let clients=LS.get('clients',{});
 const DEFTPL='Olá, {nome}! Aqui é o Marco, da Your Body. Passando para saber como está o estoque: precisa fazer algum pedido?';
@@ -428,7 +452,7 @@ function submitForm(){
     la:r?r.la:(old&&old.la),lo:r?r.lo:(old&&old.lo),added:old?old.added:now,
     last:old?old.last:($('fFirst').value==='now'?now-every*DAY:now),hist:old?old.hist:[],upd:now};
   if(!old)clients[editing].first=clients[editing].last;
-  saveCli();closeForm();renderClients();if(route)renderRoute(false);
+  saveCli();closeForm();renderClients();if(route)renderRoute(false);if($('cq').value)cfind();
 }
 function renderClients(){
   const list=Object.values(clients).sort((a,b)=>dueAt(a)-dueAt(b));
@@ -459,7 +483,7 @@ document.addEventListener('click',e=>{
   if(t.id==='acOut'){if(t.textContent!=='Confirmar saída'){t.textContent='Confirmar saída';$('acMsg').textContent='Ao sair, a lista sai deste aparelho e continua salva online.';return}
     t.textContent='Sair';sb.auth.signOut().catch(()=>{});sbUser=null;clients={};synced={};LS.set('clients',clients);LS.set('csync',synced);renderClients();if(route)renderRoute(false);acctUI();$('acMsg').textContent='Você saiu. Entre de novo para ver a lista.';return}
   if(t.id==='fCancel'){closeForm();return}
-  if(t.id==='fDel'){if(t.textContent!=='Confirmar remoção'){t.textContent='Confirmar remoção';return}delete clients[editing];saveCli();closeForm();renderClients();if(route)renderRoute(false);return}
+  if(t.id==='fDel'){if(t.textContent!=='Confirmar remoção'){t.textContent='Confirmar remoção';return}delete clients[editing];saveCli();closeForm();renderClients();if(route)renderRoute(false);if($('cq').value)cfind();return}
   if(t.id==='tplbtn'){$('tplbox').classList.toggle('hide');return}
   if(t.id==='bkbtn'){$('bkbox').classList.toggle('hide');return}
   if(t.id==='bkcopy'){const txt=JSON.stringify({clients,tpl,every}),n=Object.keys(clients).length;$('bkin').value=txt;
@@ -496,9 +520,11 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='bq')renderBairros();
   if(t.id==='tpl'){tpl=t.value||DEFTPL;LS.set('tpl',tpl);cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);queueSync();renderClients()}
   if(t.id==='pq')pfind();
+  if(t.id==='cq')cfind();
   if(t.id==='coord'){const c=parseCoord(t.value);if(c){setStart({...c,label:`coordenadas ${c.la.toFixed(4)}, ${c.lo.toFixed(4)}`});$('geomsg').classList.add('hide')}}
 });
 $('cform').addEventListener('submit',e=>{e.preventDefault();submitForm()});
+$('topbusca').addEventListener('click',()=>setTimeout(()=>$('cq').focus({preventScroll:true}),50));
 $('acForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb)return;$('acGo').disabled=true;$('acMsg').textContent='Entrando…';
   try{const {error}=await sb.auth.signInWithPassword({email:$('acEmail').value.trim(),password:$('acPass').value});
     if(error)$('acMsg').textContent=/invalid/i.test(error.message)?'E-mail ou senha não conferem.':'Não consegui entrar: '+error.message;else $('acPass').value=''}
