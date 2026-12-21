@@ -118,6 +118,7 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
 .it{display:grid;grid-template-columns:minmax(0,1fr) 84px 96px 40px;gap:6px;align-items:end;background:var(--pane);padding:8px;border-radius:12px}
 .it .sub{grid-column:1/-1;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .it button.x{min-height:44px;padding:0;width:40px;border-radius:10px}
+@media(max-width:560px){.it{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.it label:first-child{grid-column:1/-1}.dlg{padding:6px}.dlg>form,.dlg>div.box{padding:14px;max-height:97vh}.grid3 b{font-size:16px}}
 .tot{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding:6px 2px}
 .panel{border:2px solid var(--on);border-radius:14px;padding:12px;display:grid;gap:8px}
 .steps{display:flex;gap:4px;flex-wrap:wrap;font-size:13px}
