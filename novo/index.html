@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Your Body · Vendas e estoque</title>
+<meta name="theme-color" content="#e6261f">
+<meta name="claude:search" content="Sistema de vendas de uma distribuidora: painel, rota de visitas na Grande Florianópolis, pedidos de venda e consignado, entregas, estoque, contas a receber, produtos e pendências para o ERP. Parece um app de gestão para vendedor de campo, com menu lateral no computador e barra de abas no celular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mut:light-dark(#5a6370,#9aa4b2);--line:light-dark(#e3e6ea,#262c35);--pane:light-dark(#f4f5f7,#171b22);--red:#e6261f;--redd:light-dark(#b3120d,#ff6b63);--ok:light-dark(#0a7a3e,#4fd18b);--warn:light-dark(#8a5a00,#f2b84b);--blue:#0a5cff;--on:light-dark(#111418,#eef1f5);--onink:light-dark(#fff,#0e1116);--nav:76px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+/* ---------- shell ---------- */
+.bar{position:sticky;top:0;z-index:30;background:var(--red);color:#fff;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;min-height:58px}
+.bar .brand{font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;white-space:nowrap}
+.bar h1{font-size:22px;line-height:1.1;font-weight:800;margin:0;flex:1}
+.sync{font-size:13px;font-weight:600;border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:6px 12px;min-height:34px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
+.sync i{width:9px;height:9px;border-radius:50%;background:#fff;display:inline-block}
+.sync.off i{background:#ffd36b}.sync.err i{background:#111}
+.layout{display:block}
+nav.side{display:none}
+main{max-width:1180px;margin:0 auto;padding:0 16px calc(var(--nav) + 40px)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabs a,.tabs button{all:unset;cursor:pointer;display:grid;justify-items:center;gap:2px;padding:8px 2px 10px;font-size:12px;font-weight:600;color:var(--mut);position:relative;text-align:center}
+.tabs svg{width:24px;height:24px}
+.tabs [aria-current=page]{color:var(--red)}
+.tabs a:focus-visible,.tabs button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.badge{background:var(--red);color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:800;display:inline-grid;place-items:center;line-height:1}
+.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px)}
+.sheet{position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
+.sheet div{background:var(--bg);width:100%;border-radius:18px 18px 0 0;padding:10px 12px calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sheet a{display:flex;align-items:center;gap:10px;padding:14px;border-radius:12px;background:var(--pane);color:var(--ink);text-decoration:none;font-weight:600}
+.sheet svg{width:22px;height:22px;flex:none}
+@media(min-width:900px){
+  .layout{display:grid;grid-template-columns:230px minmax(0,1fr)}
+  nav.side{display:block;position:sticky;top:58px;align-self:start;height:calc(100vh - 58px);overflow:auto;border-right:1px solid var(--line);padding:12px 10px}
+  nav.side a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600;min-height:44px}
+  nav.side a:hover{background:var(--pane)}
+  nav.side a[aria-current=page]{background:var(--on);color:var(--onink)}
+  nav.side svg{width:20px;height:20px;flex:none}
+  nav.side .badge{margin-left:auto}
+  nav.side hr{border:0;border-top:1px solid var(--line);margin:8px 4px}
+  .tabs{display:none}
+  main{padding-bottom:60px;margin:0;max-width:1120px;padding-left:28px;padding-right:28px}
+}
+.view{display:none}.view.on{display:block}
+/* ---------- base ---------- */
+section{padding:18px 0;border-bottom:1px solid var(--line)}
+section:last-child{border-bottom:0}
+h2{font-size:20px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+h2 b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--on);color:var(--onink);font-size:15px;flex:none}
+h3{font-size:17px;font-weight:800;margin:14px 0 6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+button,.btn{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:22px;border:2px solid var(--on);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button[aria-pressed=true],.main{background:var(--on);color:var(--onink)}
+button:disabled{opacity:.5;cursor:default}
+.go,.red{background:var(--red);border-color:var(--red);color:#fff}
+.go{font-size:17px;width:100%;min-height:52px}
+.danger{border-color:var(--redd);color:var(--redd)}
+.sm{min-height:38px;padding:5px 12px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{font:16px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:90px}
+label.ck{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+label.ck input{width:22px;height:22px;min-height:0;accent-color:var(--red);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-width:2px;padding:6px 12px;min-height:40px;font-size:14px}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.chip small{opacity:.7;font-weight:400}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:10px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+.meta{font-size:14px;color:var(--mut)}
+.nm{font-weight:800;font-size:17px;line-height:1.25}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.acts .btn,.acts button{min-height:40px;padding:6px 12px;font-size:14px}
+.msg{padding:12px 14px;border-radius:12px;background:var(--pane);margin-top:10px}
+.msg.warn{border-left:5px solid var(--red)}
+.late{color:var(--redd);font-weight:700}
+.okc{color:var(--ok);font-weight:700}
+.hide{display:none!important}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 6px}
+.tools input[type=search]{flex:1 1 220px;width:auto}
+.empty{color:var(--mut);padding:18px 0}
+/* ---------- cards / lists ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px;margin-top:14px}
+.kpi{display:block;border:2px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);text-decoration:none}
+.kpi:hover{border-color:var(--on)}
+.kpi span{display:block;font-size:14px;color:var(--mut);font-weight:600}
+.kpi strong{display:block;font-size:26px;line-height:1.15;font-weight:800;margin:2px 0}
+.kpi small{font-size:13px;color:var(--mut)}
+.kpi.alert{border-color:var(--red)}
+.list{list-style:none;margin:0;padding:0}
+.list>li{padding:14px 0;border-bottom:1px solid var(--line)}
+.list>li:last-child{border-bottom:0}
+.lh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.lh .v{font-weight:800;white-space:nowrap;text-align:right}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1.5px solid currentColor;margin-right:6px;white-space:nowrap}
+.p-pago{color:var(--ok)}.p-vencido{color:var(--redd)}.p-parcial,.p-aberto{color:var(--warn)}.p-info{color:var(--mut)}
+.grid3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.grid3 div{background:var(--pane);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--mut)}
+.grid3 b{display:block;font-size:18px;color:var(--ink)}
+.grid3 .low b{color:var(--redd)}
+table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+table.t th,table.t td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{font-size:13px;color:var(--mut);font-weight:600}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto}
+/* ---------- dialogs ---------- */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:12px;z-index:50}
+.dlg>form,.dlg>div.box{background:var(--bg);color:var(--ink);border-radius:16px;padding:18px;width:min(100%,640px);max-height:94vh;overflow:auto;display:grid;gap:10px}
+.dlg h3{margin:0;font-size:22px;font-weight:800}
+.dlg label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+#dlg{z-index:60}
+.items{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 84px 96px 40px;gap:6px;align-items:end;background:var(--pane);padding:8px;border-radius:12px}
+.it .sub{grid-column:1/-1;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.it button.x{min-height:44px;padding:0;width:40px;border-radius:10px}
+.tot{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding:6px 2px}
+.panel{border:2px solid var(--on);border-radius:14px;padding:12px;display:grid;gap:8px}
+.steps{display:flex;gap:4px;flex-wrap:wrap;font-size:13px}
+.steps span{padding:3px 10px;border-radius:999px;background:var(--pane);color:var(--mut)}
+.steps span.on{background:var(--on);color:var(--onink)}
+/* ---------- rota (herdado) ---------- */
+.blist{max-height:300px;overflow:auto;border:2px solid var(--line);border-radius:12px;margin-top:8px;padding:4px 10px}
+.blist h3{font-size:13px;color:var(--mut);margin:10px 0 0;font-weight:600}
+.blist label.ck{justify-content:space-between;border-bottom:1px solid var(--line)}
+.blist label.ck span{flex:1}
+.res{border:2px solid var(--line);border-radius:12px;margin-top:6px;overflow:hidden}
+.res button{width:100%;border:0;border-radius:0;justify-content:flex-start;text-align:left;border-bottom:1px solid var(--line);font-weight:400}
+.start{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--pane);font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.big{display:flex;gap:24px;flex-wrap:wrap;margin:4px 0 12px}
+.big div{font-size:14px;color:var(--mut)}.big strong{display:block;font-size:30px;line-height:1.1;color:var(--ink);font-weight:800}
+#map{width:100%;height:min(62vh,520px);display:block;background:var(--pane);border-radius:14px;touch-action:manipulation}
+.legs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+ol.stops{list-style:none;padding:0;margin:0}
+li.stop{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}
+li.stop>b{width:40px;height:40px;border-radius:50%;border:4px solid var(--on);display:grid;place-items:center;font-weight:800;background:var(--bg)}
+li.done{opacity:.55}li.done>b{background:var(--on);color:var(--onink)}
+.note{margin-top:8px;font-size:15px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;color:#fff;margin-right:6px}
+.due{background:var(--on);color:var(--onink);border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.due a{color:inherit;font-weight:800}
+.acct{border:2px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.acct form{display:grid;gap:8px}
+@media(min-width:960px){.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}#mapwrap{position:sticky;top:70px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{.bar,.tabs,nav.side,.acts,button{display:none!important}}
+</style>
+</head>
+<body>
+<script src="../config.js"></script><script>window.YB_DATA="../data.json"</script>
+<header class="bar"><span class="brand">Your Body</span><h1 id="title">Início</h1><a id="syncpill" class="sync off" href="#/conta"><i></i><span>Só neste aparelho</span></a></header>
+<div class="layout">
+<nav class="side" id="side" aria-label="Menu"></nav>
+<main>
+
+<!-- ============ INÍCIO ============ -->
+<div class="view" id="v-inicio">
+<div id="loginbanner" class="msg warn hide"></div>
+<div id="duebanner" class="due hide"></div>
+<div class="kpis" id="kpis"></div>
+<section>
+<h2>Atalhos</h2>
+<div class="seg"><button class="red" data-a="novoPedido">Novo pedido</button><a class="btn" href="#/rota">Montar rota</a><button data-a="entrada">Entrada no estoque</button><a class="btn" href="#/clientes">Clientes</a></div>
+</section>
+<section id="inEnt"></section>
+<section id="inRec"></section>
+</div>
+
+<!-- ============ ROTA ============ -->
+<div class="view" id="v-rota">
+<p class="hint" id="sub" style="margin-top:14px">Carregando os lugares do mapeamento…</p>
+<section>
+<h2><b>1</b>Como montar a rota de hoje</h2>
+<div class="seg" role="group" aria-label="Modo">
+<button id="mB" aria-pressed="true">Escolher bairros</button>
+<button id="mP" aria-pressed="false">Perto de mim</button>
+</div>
+<div id="pB">
+<div class="row">
+<select id="city" aria-label="Cidade"></select>
+<input id="bq" type="search" placeholder="Procurar bairro" aria-label="Procurar bairro">
+</div>
+<div id="bsel" class="chips" style="margin-top:10px"></div>
+<div id="blist" class="blist"></div>
+</div>
+<div id="pP" class="hide"><p class="hint">Pega os lugares mais próximos do ponto de partida, em qualquer bairro.</p></div>
+</section>
+<section>
+<h2><b>2</b>Ponto de partida</h2>
+<div class="seg"><button id="geo" class="main">Usar minha localização</button><button id="clr">Sem ponto fixo</button></div>
+<div id="geomsg" class="msg hide"></div>
+<div class="row">
+<input id="coord" placeholder="Ou cole coordenadas: -27.59, -48.54" aria-label="Coordenadas de partida">
+<input id="pq" type="search" placeholder="Ou começar em um lugar da lista" aria-label="Lugar de partida">
+</div>
+<div id="pres" class="res hide"></div>
+<div id="startbox" class="start"></div>
+</section>
+<section>
+<h2><b>3</b>O que visitar</h2>
+<div id="cats" class="chips"></div>
+<div class="row">
+<div>
+<label class="ck"><input type="checkbox" id="fTel">Só quem tem telefone</label>
+<label class="ck"><input type="checkbox" id="fList">Só os da minha lista de prospecção</label>
+<label class="ck"><input type="checkbox" id="fVis" checked>Pular os já visitados</label>
+<label class="ck"><input type="checkbox" id="fCli">Pular quem já é cliente</label>
+</div>
+<div>
+<label for="lim" class="meta">Paradas no dia</label>
+<select id="lim"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option><option>40</option><option>60</option><option value="300">Todas (até 300)</option></select>
+<p id="avail" class="hint"></p>
+</div>
+</div>
+<button id="build" class="go" style="margin-top:14px">Montar rota</button>
+</section>
+<section id="out" class="hide">
+<div class="grid2">
+<div id="mapwrap">
+<h2><b>4</b>Rota do dia</h2>
+<div class="big" id="sum"></div>
+<svg id="map" role="img" aria-label="Mapa esquemático da rota"></svg>
+<p class="hint">Mapa esquemático: os pontos cinza são todos os lugares do mapeamento. Distância estimada em linha reta x1,35; o trânsito real está no Maps.</p>
+<div class="legs" id="legs"></div>
+<div class="seg"><button id="copy">Copiar a lista do dia</button><button id="rebuild">Reordenar sem os visitados</button></div>
+<p id="cmsg" class="hint"></p>
+</div>
+<ol id="stops" class="stops"></ol>
+</div>
+</section>
+</div>
+
+<!-- ============ PEDIDOS ============ -->
+<div class="view" id="v-pedidos">
+<div class="tools"><button class="red" data-a="novoPedido">Novo pedido</button><input id="pedq" type="search" placeholder="Buscar por cliente ou número" aria-label="Buscar pedidos"></div>
+<div class="chips" id="pedf" role="group" aria-label="Filtro"></div>
+<ul class="list" id="pedlist"></ul>
+</div>
+
+<!-- ============ ENTREGAS ============ -->
+<div class="view" id="v-entregas">
+<section>
+<h2>Entregas pendentes</h2>
+<p class="hint">Pedidos confirmados que ainda não foram entregues. Ao marcar como entregue, os produtos saem do estoque.</p>
+<div class="seg" style="margin-top:10px"><button class="red" data-a="rotaEnt">Montar rota das entregas</button></div>
+<div id="entroute"></div>
+<ul class="list" id="entlist"></ul>
+</section>
+<section><h2>Entregues nos últimos 15 dias</h2><ul class="list" id="entdone"></ul></section>
+</div>
+
+<!-- ============ CLIENTES ============ -->
+<div class="view" id="v-clientes">
+<div id="buscar" style="margin:14px 0 10px">
+<label class="meta" for="cq">Buscar no mapeamento para cadastrar como cliente</label>
+<input id="cq" type="search" placeholder="Nome, bairro, cidade ou telefone" autocomplete="off">
+<p id="cqn" class="hint hide" style="margin:6px 0 0"></p>
+<ol id="cres" class="list"></ol>
+</div>
+<div class="seg"><button id="newcli" class="red">Novo cliente</button><button id="tplbtn">Mensagem de estoque</button></div>
+<div id="tplbox" class="hide msg">
+<label class="meta" for="tpl">Texto da mensagem ({nome} vira o nome do contato, {empresa} o nome da empresa)</label>
+<textarea id="tpl"></textarea>
+<label class="meta" for="every">Mandar a cada</label>
+<select id="every"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select>
+</div>
+<div class="tools"><input id="cliq" type="search" placeholder="Filtrar meus clientes" aria-label="Filtrar clientes"><select id="clio" aria-label="Ordem" style="width:auto"><option value="due">Mensagem de estoque</option><option value="nome">Nome</option><option value="saldo">A receber</option></select></div>
+<ol id="clist" class="list"></ol>
+</div>
+
+<!-- ============ ESTOQUE ============ -->
+<div class="view" id="v-estoque">
+<div class="tools"><button class="red" data-a="entrada">Entrada manual</button><button data-a="xml">Entrada por XML da nota</button><button data-a="contagem">Contagem</button></div>
+<p class="hint">Em estoque = o que está com você. Reservado = pedidos confirmados que ainda não saíram. Disponível = em estoque menos reservado.</p>
+<ul class="list" id="stlist"></ul>
+<section><h2>Em consignação nos clientes</h2><ul class="list" id="conslist"></ul></section>
+<section><h2>Últimas movimentações</h2><div class="tw"><table class="t" id="movtab"></table></div></section>
+</div>
+
+<!-- ============ A RECEBER ============ -->
+<div class="view" id="v-receber">
+<div class="kpis" id="reckpis"></div>
+<div class="chips" id="recf" style="margin-top:14px" role="group" aria-label="Filtro"></div>
+<ul class="list" id="reclist"></ul>
+<p class="hint">Contas a pagar, compras e o financeiro completo ficam no Automax. Aqui ficam só os valores que os clientes devem à Your Body.</p>
+</div>
+
+<!-- ============ PRODUTOS ============ -->
+<div class="view" id="v-produtos">
+<div class="tools"><button class="red" data-a="novoProd">Novo produto</button><button data-a="catalogo" id="catbtn">Trazer catálogo 2026</button></div>
+<ul class="list" id="prodlist"></ul>
+</div>
+
+<!-- ============ AUTOMAX ============ -->
+<div class="view" id="v-automax">
+<section>
+<p>Notas fiscais, compras e financeiro ficam no Automax. Aqui aparece o que falta passar para lá. Nada é enviado sozinho: você copia os dados, lança no Automax e marca aqui.</p>
+<div class="seg"><a class="btn" href="https://web.automax.net.br/oficina" target="_blank" rel="noopener">Abrir o Automax</a><button data-a="csvPed">Baixar pedidos (planilha)</button><button data-a="csvCli">Baixar clientes (planilha)</button></div>
+<p id="csvmsg" class="hint"></p>
+</section>
+<section><h2>Nota fiscal a emitir</h2><ul class="list" id="axnf"></ul></section>
+<section><h2>Conta a receber a lançar</h2><ul class="list" id="axfin"></ul></section>
+<section><h2>Compras</h2><p class="meta">Lance a compra no Automax em Compras &gt; Documentos de Entrada, com Importar xml. Depois use o mesmo arquivo XML aqui em Estoque &gt; Entrada por XML da nota, para os produtos entrarem no estoque.</p></section>
+</div>
+
+<!-- ============ CONTA ============ -->
+<div class="view" id="v-conta">
+<section>
+<h2>Conta online</h2>
+<div id="acct" class="acct">
+<p id="acNoCfg" class="hint hide" style="margin:0">A conta online funciona no site do app (marco-prema.github.io/rota-visitas). Aqui os dados ficam só neste navegador.</p>
+<form id="acForm"><p class="hint" style="margin:0">Entre para guardar clientes, pedidos e estoque online e ver tudo igual em qualquer aparelho.</p>
+<input id="acEmail" type="email" autocomplete="username" placeholder="E-mail" required>
+<input id="acPass" type="password" autocomplete="current-password" placeholder="Senha" required>
+<button id="acGo" class="main" type="submit">Entrar</button></form>
+<div id="acOn" class="seg hide"><span id="acWho" style="flex:1 1 200px;align-self:center"></span><button id="acSync" type="button">Atualizar agora</button><button id="acOut" type="button">Sair</button></div>
+<p id="acMsg" class="hint" style="margin:6px 0 0"></p>
+</div>
+</section>
+<section>
+<h2>Backup</h2>
+<p class="hint">Copia clientes, produtos, pedidos e estoque num texto. Guarde no WhatsApp ou nas notas; para levar a outro aparelho, cole aqui e toque em Restaurar.</p>
+<div class="seg"><button id="bkcopy">Copiar backup</button><button id="bkrest">Restaurar</button></div>
+<textarea id="bkin" placeholder="Cole aqui o backup para restaurar" style="margin-top:8px"></textarea>
+<p id="bkmsg" class="hint"></p>
+</section>
+</div>
+
+</main>
+</div>
+<nav class="tabs" id="tabs" aria-label="Menu"></nav>
+<div id="sheet" class="sheet hide"><div id="sheetin"></div></div>
+
+<!-- diálogo de cliente -->
+<div id="dlg" class="dlg hide" role="dialog" aria-modal="true" aria-labelledby="dlgt">
+<form id="cform">
+<h3 id="dlgt">Cadastrar cliente</h3>
+<label>Nome da loja ou empresa<input id="fEmp" required></label>
+<div class="row" style="margin:0"><label>Razão social<input id="fRazao"></label><label>CNPJ ou CPF<input id="fDoc" inputmode="numeric"></label></div>
+<div class="row" style="margin:0"><label>Pessoa de contato<input id="fNome" placeholder="Nome de quem fala com você"></label><label>WhatsApp<input id="fWa" inputmode="tel" placeholder="(48) 99999-9999"></label></div>
+<label>E-mail<input id="fEmail" type="email"></label>
+<label>Endereço<input id="fEnd"></label>
+<div class="row" style="margin:0"><label>Pedido costuma ser<select id="fTipo"><option value="venda">Venda</option><option value="consig">Consignado</option></select></label><label>Prazo para pagar<select id="fPrazo"><option value="0">À vista</option><option>7</option><option>14</option><option>21</option><option>28</option><option>30</option><option>45</option><option>60</option></select></label></div>
+<label>Observações<textarea id="fObs" placeholder="Condições, horário de entrega, quem recebe"></textarea></label>
+<label id="fFirstL">Primeira mensagem de estoque<select id="fFirst"><option value="0">Daqui a um período (padrão)</option><option value="now">Já entra como pendente</option></select></label>
+<p id="fMsg" class="hint"></p>
+<div class="seg"><button type="submit" class="main">Salvar cliente</button><button type="button" id="fCancel">Cancelar</button><button type="button" id="fDel" class="danger hide">Remover cliente</button></div>
+</form>
+</div>
+<!-- diálogo genérico -->
+<div id="m" class="dlg hide" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="box" id="mbox"></div></div>
+<script src="app.js"></script>
+</body>
+</html>
