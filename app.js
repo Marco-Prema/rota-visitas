@@ -990,6 +990,11 @@ document.addEventListener('click',e=>{
   if(t.dataset.cli){clients[t.dataset.cli]?openForm(t.dataset.cli):openForm(null,t.dataset.cli);return}
   if(t.id==='newcli'){openForm(null,null);return}
   if(t.id==='acSync'){sync();return}
+  if(t.id==='lsClear'){if(!twoStep(t,'Confirmar: apagar')){$('lsMsg').textContent=dirty.size?`Há ${dirty.size} alteração(ões) deste aparelho que ainda não subiram e serão perdidas. Toque de novo para confirmar.`:'Toque de novo para confirmar. Nada é enviado para a conta.';return}
+    try{if(sb&&sbUser)sb.auth.signOut().catch(()=>{})}catch(e){}
+    sbUser=null;dirty.clear();
+    try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rv_'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k))}catch(e){}
+    location.reload();return}
   if(t.id==='acOut'){if(!twoStep(t,'Confirmar saída')){$('acMsg').textContent='Ao sair, os dados saem deste aparelho e continuam salvos online.';return}
     if(dirty.size){$('acMsg').textContent='Ainda há alterações que não subiram. Toque em Atualizar agora antes de sair.';return}
     sb.auth.signOut().catch(()=>{});sbUser=null;clients={};synced={};LS.set('clients',clients);LS.set('csync',synced);for(const c of COLS)db[c]={};cursor='';LS.set('cur','');persist();renderAllViews();if(route)renderRoute(false);acctUI();$('acMsg').textContent='Você saiu. Entre de novo para ver os dados.';return}
