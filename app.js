@@ -1100,7 +1100,7 @@ $('tpl').value=tpl;$('every').value=String(every);
 go();sbInit();
 (async()=>{
   try{
-    const res=await fetch(window.YB_DATA||'data.json');
+    const res=await fetch(window.YB_DATA||'data.json',{cache:'no-cache'});
     if(res.body&&res.body.getReader){const rd=res.body.getReader();let got=0,parts=[];
       for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('sub').textContent=`Carregando os lugares… ${Math.round(got/1024)} KB`}
       const buf=new Uint8Array(got);let off=0;for(const p of parts){buf.set(p,off);off+=p.length}
