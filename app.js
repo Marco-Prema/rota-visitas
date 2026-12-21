@@ -220,11 +220,11 @@ async function syncData(){
 function renderNav(){
   const b=badges();
   const bd=k=>b[k]?`<span class="badge" aria-label="${b[k]} pendentes">${b[k]}</span>`:'';
-  $('side').innerHTML=VIEWS.map(([k,t],i)=>`${i===4||i===8?'<hr>':''}<a href="#/${k}" ${k===view?'aria-current="page"':''}>${svg(k)}<span>${t}</span>${bd(k)}</a>`).join('');
+  $('side').innerHTML=VIEWS.map(([k,t],i)=>`${i===4||i===8?'<hr>':''}<a href="#${k}" ${k===view?'aria-current="page"':''}>${svg(k)}<span>${t}</span>${bd(k)}</a>`).join('');
   const more=!TABS.includes(view),mb=VIEWS.filter(([k])=>!TABS.includes(k)).reduce((s,[k])=>s+(b[k]||0),0);
-  $('tabs').innerHTML=TABS.map(k=>`<a href="#/${k}" ${k===view?'aria-current="page"':''}>${svg(k)}<span>${TITLE[k]}</span>${b[k]?`<span class="badge">${b[k]}</span>`:''}</a>`).join('')+
+  $('tabs').innerHTML=TABS.map(k=>`<a href="#${k}" ${k===view?'aria-current="page"':''}>${svg(k)}<span>${TITLE[k]}</span>${b[k]?`<span class="badge">${b[k]}</span>`:''}</a>`).join('')+
    `<button type="button" id="moreb" ${more?'aria-current="page"':''} aria-haspopup="true">${svg('mais')}<span>${more?TITLE[view]:'Mais'}</span>${mb?`<span class="badge">${mb}</span>`:''}</button>`;
-  $('sheetin').innerHTML=VIEWS.filter(([k])=>!TABS.includes(k)).map(([k,t])=>`<a href="#/${k}">${svg(k)}<span>${t}</span>${bd(k)}</a>`).join('');
+  $('sheetin').innerHTML=VIEWS.filter(([k])=>!TABS.includes(k)).map(([k,t])=>`<a href="#${k}">${svg(k)}<span>${t}</span>${bd(k)}</a>`).join('');
 }
 function badges(){
   const b={};const P=live('pedidos');
@@ -262,18 +262,18 @@ function renderInicio(){
   const low=live('produtos').filter(x=>x.ativo!==false&&(+x.min||0)>0&&S[x.id].disp<+x.min).length;
   const ax=badges().automax,due=Object.values(clients).filter(c=>left(c)<=0).length;
   const K=(href,label,val,sub,alert)=>`<a class="kpi ${alert?'alert':''}" href="${href}"><span>${label}</span><strong>${val}</strong><small>${sub}</small></a>`;
-  $('kpis').innerHTML=K('#/receber','A receber',brl(rec),venc?`<span class="late">${brl(venc)} vencido (${nv})</span>`:'nada vencido',venc>0)+
-    K('#/entregas','Entregas pendentes',ent.length,entH?`<span class="late">${entH} para hoje ou atrasadas</span>`:'nenhuma para hoje',entH>0)+
-    K('#/estoque','Em consignação',brl(cons),ccli.size?`em ${ccli.size} ${ccli.size===1?'cliente':'clientes'}`:'nada nos clientes')+
-    K('#/pedidos','Vendido no mês',brl(mes),'vendas e acertos de '+new Date().toLocaleDateString('pt-BR',{month:'long'}))+
-    K('#/estoque','Estoque baixo',low,low?'produtos abaixo do mínimo':'tudo acima do mínimo',low>0)+
-    K('#/automax','Pendências no Automax',ax,ax?'notas e lançamentos':'nada pendente',ax>0)+
-    K('#/clientes','Mensagens de estoque',due,due?'clientes no dia de mandar':'nenhuma hoje',due>0);
+  $('kpis').innerHTML=K('#receber','A receber',brl(rec),venc?`<span class="late">${brl(venc)} vencido (${nv})</span>`:'nada vencido',venc>0)+
+    K('#entregas','Entregas pendentes',ent.length,entH?`<span class="late">${entH} para hoje ou atrasadas</span>`:'nenhuma para hoje',entH>0)+
+    K('#estoque','Em consignação',brl(cons),ccli.size?`em ${ccli.size} ${ccli.size===1?'cliente':'clientes'}`:'nada nos clientes')+
+    K('#pedidos','Vendido no mês',brl(mes),'vendas e acertos de '+new Date().toLocaleDateString('pt-BR',{month:'long'}))+
+    K('#estoque','Estoque baixo',low,low?'produtos abaixo do mínimo':'tudo acima do mínimo',low>0)+
+    K('#automax','Pendências no Automax',ax,ax?'notas e lançamentos':'nada pendente',ax>0)+
+    K('#clientes','Mensagens de estoque',due,due?'clientes no dia de mandar':'nenhuma hoje',due>0);
   const lb=$('loginbanner');
-  if(SB_URL&&SB_KEY&&!sbOff&&!sbUser){lb.classList.remove('hide');lb.innerHTML='Os dados estão só neste aparelho. <a href="#/conta">Entre na sua conta</a> para ver tudo igual no celular e no computador.'}
+  if(SB_URL&&SB_KEY&&!sbOff&&!sbUser){lb.classList.remove('hide');lb.innerHTML='Os dados estão só neste aparelho. <a href="#conta">Entre na sua conta</a> para ver tudo igual no celular e no computador.'}
   else if(sbUser&&noTable){lb.classList.remove('hide');lb.innerHTML='Pedidos, produtos e estoque ainda não estão online: falta rodar o SQL novo no Supabase (supabase_sistema.sql). Até lá ficam salvos neste aparelho.'}
   else lb.classList.add('hide');
-  const db_=$('duebanner');db_.classList.toggle('hide',!due);db_.innerHTML=due?`<span>${due===1?'1 cliente está':due+' clientes estão'} no dia da mensagem de estoque.</span><a href="#/clientes">Ver clientes</a>`:'';
+  const db_=$('duebanner');db_.classList.toggle('hide',!due);db_.innerHTML=due?`<span>${due===1?'1 cliente está':due+' clientes estão'} no dia da mensagem de estoque.</span><a href="#clientes">Ver clientes</a>`:'';
   const ents=ent.filter(p=>p.entPrev&&daysTo(p.entPrev)<=1).sort((a,b)=>(a.entPrev||'').localeCompare(b.entPrev||''));
   $('inEnt').innerHTML=`<h2>Entregas de hoje e amanhã</h2>`+(ents.length?`<ul class="list">${ents.map(pedLine).join('')}</ul>`:'<p class="empty">Nenhuma entrega marcada para hoje ou amanhã.</p>');
   const recs=P.filter(p=>saldo(p)>0&&vencOf(p)&&daysTo(vencOf(p))<=3).sort((a,b)=>vencOf(a).localeCompare(vencOf(b))).slice(0,8);
@@ -573,7 +573,7 @@ function renderEstoque(){
 const MOVT={entrada:'Entrada',ajuste:'Contagem',perda:'Perda'};
 function movRows(M){return M.length?`<thead><tr><th>Data</th><th>Produto</th><th>Tipo</th><th class="n">Qtd</th><th>Ref.</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td>${dm(m.data)}</td><td>${esc(prodName(m.prod))}</td><td>${MOVT[m.tipo]||m.tipo}</td><td class="n">${m.q>0?'+':''}${m.q}</td><td>${esc(m.ref||'')}</td><td><button class="sm danger" data-a="movRm" data-id="${m.id}">Apagar</button></td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="empty">Nenhuma movimentação ainda. Pedidos entregues e acertos também mexem no estoque.</td></tr></tbody>'}
 function entradaForm(){
-  const P=live('produtos');if(!P.length){location.hash='#/produtos';return}
+  const P=live('produtos');if(!P.length){location.hash="#produtos";return}
   openM(`<form data-form="entradaM">${mHead('Entrada no estoque')}
 <label>Tipo<select name="tipo"><option value="entrada">Entrada (compra ou recebimento)</option><option value="perda">Saída por perda, avaria ou brinde</option></select></label>
 <label>Produto<select name="prod" required>${prodOptions('')}</select></label>
@@ -582,7 +582,7 @@ function entradaForm(){
 <p class="hint" id="mMsg"></p><div class="seg"><button class="red">Salvar</button><button type="button" data-a="closeM">Cancelar</button></div></form>`,{kind:'entrada'});
 }
 function contagemForm(){
-  const S=stock(),P=live('produtos').filter(x=>x.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));if(!P.length){location.hash='#/produtos';return}
+  const S=stock(),P=live('produtos').filter(x=>x.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));if(!P.length){location.hash="#produtos";return}
   openM(`<form data-form="contagem">${mHead('Contagem de estoque')}
 <p class="hint" style="margin:0">Conte o que está com você (sem contar o que está nos clientes) e escreva a quantidade. Deixe em branco o que não contou. A diferença vira um ajuste.</p>
 <div class="tw"><table class="t"><thead><tr><th>Produto</th><th class="n">No sistema</th><th>Contado</th></tr></thead><tbody>${P.map(x=>`<tr><td>${esc(x.nome)}</td><td class="n">${S[x.id].fis}</td><td><input name="c_${esc(x.id)}" type="number" min="0" step="1" inputmode="numeric" style="width:96px"></td></tr>`).join('')}</tbody></table></div>
