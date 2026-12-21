@@ -735,6 +735,7 @@ function openForm(id,pid){
   $('fWa').value=c?c.wa||'':(r?normW(r.w||r.t):'');$('fEnd').value=c?c.end||'':(r?[r.a,r.b,r.ci].filter(Boolean).join(' · '):'');
   $('fRazao').value=c?c.razao||'':'';$('fDoc').value=c?c.doc||'':'';$('fEmail').value=c?c.email||'':'';
   $('fTipo').value=c&&c.tipo==='consig'?'consig':'venda';$('fPrazo').value=String(c&&c.prazo||0);
+  const la0=c?c.la:(r?r.la:null),lo0=c?c.lo:(r?r.lo:null);$('fLoc').value=la0!=null?`${(+la0).toFixed(6)}, ${(+lo0).toFixed(6)}`:'';
   $('fObs').value=c?c.obs||'':'';$('fFirst').value='0';$('fFirstL').classList.toggle('hide',!!c);
   $('fDel').classList.toggle('hide',!c);$('fDel').textContent='Remover cliente';$('fDel').dataset.armed='';$('fMsg').textContent='';
   $('dlg').classList.remove('hide');$('fEmp').focus();
@@ -744,12 +745,14 @@ function submitForm(){
   const wa=normW($('fWa').value);
   if(!$('fEmp').value.trim()){$('fMsg').textContent='Escreva o nome da empresa.';return}
   if($('fWa').value.trim()&&wa.length<12){$('fMsg').textContent='Confira o WhatsApp: use DDD e número, por exemplo (48) 99999-9999.';return}
+  const lt=$('fLoc').value.trim(),loc=lt?parseLoc(lt):null;
+  if(lt&&!loc){$('fMsg').textContent='Não entendi a localização. Cole o link completo do Google Maps (o que tem @-27,… no endereço) ou as coordenadas, como -27.6059, -48.6284. Links curtos (maps.app.goo.gl) não trazem as coordenadas.';return}
   const old=clients[editing],now=Date.now();
   const pid=old?old.pid:(byId[editing]?editing:'');
   const r=pid?byId[pid]:null;
   clients[editing]={...(old||{}),id:editing,pid,emp:$('fEmp').value.trim(),nome:$('fNome').value.trim(),wa,end:$('fEnd').value.trim(),obs:$('fObs').value.trim(),
     razao:$('fRazao').value.trim(),doc:$('fDoc').value.trim(),email:$('fEmail').value.trim(),tipo:$('fTipo').value,prazo:+$('fPrazo').value||0,
-    la:r?r.la:(old&&old.la),lo:r?r.lo:(old&&old.lo),added:old?old.added:now,
+    la:loc?loc.la:lt===''&&!r?null:r?r.la:(old&&old.la),lo:loc?loc.lo:lt===''&&!r?null:r?r.lo:(old&&old.lo),added:old?old.added:now,
     last:old?old.last:($('fFirst').value==='now'?now-every*DAY:now),hist:old?old.hist||[]:[],upd:now};
   if(!old)clients[editing].first=clients[editing].last;
   const id=editing,back=cliReturn;
@@ -912,6 +915,8 @@ function copyText(){
   const t='Rota de visitas\n'+stops.map((r,i)=>`${i+1}. ${r.n} (${r.c}) - ${r.b}, ${r.ci}${r.a?'\n   '+r.a:''}${r.t?'\n   Tel: '+r.t:''}${visited[r.p]?'\n   VISITADO':''}${notes[r.p]?'\n   Obs: '+notes[r.p]:''}`).join('\n');
   copy(t,$('cmsg'),'Lista copiada. Cole no WhatsApp ou nas suas notas.');
 }
+function parseLoc(t){t=String(t||'').trim();if(!t)return null;let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/[?&](?:q|query|ll|destination|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+  if(m)return parseCoord(m[1]+', '+m[2]);return parseCoord(t)}
 function setStart(s){st.start=s;save();renderStart();renderAvail()}
 function parseCoord(t){const m=String(t).match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);if(!m)return null;let la=+m[1],lo=+m[2];if(Math.abs(la)>Math.abs(lo))[la,lo]=[lo,la];if(la<-29||la>-26||lo<-50||lo>-47)return null;return{la,lo}}
 function pfind(){const q=un($('pq').value.trim());if(q.length<2){$('pres').classList.add('hide');return}
@@ -926,11 +931,14 @@ function cfind(){const raw=$('cq').value.trim(),q=un(raw),dg=raw.replace(/\D/g,'
     const h=un([r.n,r.b,r.ci,r.a,r.c].join(' '));return tk.every(t=>h.includes(t))});
   m.sort((a,b)=>(un(a.n).startsWith(tk[0])?0:1)-(un(b.n).startsWith(tk[0])?0:1));
   const show=m.slice(0,20);
-  $('cqn').classList.remove('hide');$('cqn').textContent=m.length?(m.length>20?`${m.length} encontrados. Mostrando os 20 primeiros; escreva mais para filtrar.`:`${m.length} ${m.length===1?'encontrado':'encontrados'}.`):'Nada encontrado com essa busca.';
+  $('cqn').classList.remove('hide');$('cqn').textContent=m.length?(m.length>20?`${m.length} encontrados. Mostrando os 20 primeiros; escreva mais para filtrar.`:`${m.length} ${m.length===1?'encontrado':'encontrados'}.`):'Não está no mapeamento.';
+  const gq=encodeURIComponent(raw+(/(florian|s[aã]o jos|palho|bigua|santo amaro|sc\b)/i.test(raw)?'':' Grande Florianópolis SC'));
+  const gm=`<li><div class="${m.length?'meta':'nm'}">${m.length?'Não achou o que procurava?':'Procurar “'+esc(raw)+'” no Google'}</div>${m.length?'':'<div class="meta">Abre a busca do Google Maps com o nome e a região. Se achar o lugar, volte aqui e cadastre como cliente: no cadastro dá para colar o link do Maps para guardar a localização.</div>'}
+<div class="acts"><a class="btn ${m.length?'sm':'main'}" href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">Procurar no Google Maps</a><button class="${m.length?'sm':''}" data-a="cliNome" data-q="${esc(raw)}">Cadastrar como cliente</button></div></li>`;
   $('cres').innerHTML=show.map(r=>{const ph=r.w||r.t;return `<li><div class="nm">${esc(r.n)}</div>
 <div class="meta">${esc(r.c||'')}${r.c?' · ':''}${esc(r.b)} · ${esc(r.ci)}${ph?' · '+esc(ph):''}</div>${r.a?`<div class="meta">${esc(r.a)}</div>`:''}
 <div class="acts"><button data-cli="${esc(r.p)}" aria-pressed="${!!clients[r.p]}">${clients[r.p]?'Cliente ✓':'Cadastrar cliente'}</button>
-<a class="btn" href="${esc(placeLink(r))}" target="_blank" rel="noopener">Maps</a></div></li>`}).join('')}
+<a class="btn" href="${esc(placeLink(r))}" target="_blank" rel="noopener">Maps</a></div></li>`}).join('')+gm}
 
 /* =================================================================
    EVENTOS
@@ -943,6 +951,7 @@ document.addEventListener('click',e=>{
     switch(A){
     case'closeM':closeM();return;
     case'novoPedido':novoPedido();return;
+    case'cliNome':openForm(null,null);$('fEmp').value=t.dataset.q||'';return;
     case'novoPedidoC':novoPedido(id);return;
     case'verPed':verPedido(id,t.dataset.p);return;
     case'editPed':editPedido(id);return;
