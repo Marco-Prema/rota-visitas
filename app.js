@@ -246,7 +246,7 @@ function go(){
   if(view==='rota'&&route)setTimeout(()=>drawMap(route.ids.map(id=>byId[id]).filter(Boolean)),0);
   scrollTo(0,0);
 }
-function renderView(v){({inicio:renderInicio,pedidos:renderPedidos,entregas:renderEntregas,clientes:renderClients,estoque:renderEstoque,receber:renderReceber,produtos:renderProdutos,automax:renderAutomax,conta:acctUI,rota:()=>{}}[v]||(()=>{}))()}
+function renderView(v){if(v==='conta')renderGKey();({inicio:renderInicio,pedidos:renderPedidos,entregas:renderEntregas,clientes:renderClients,estoque:renderEstoque,receber:renderReceber,produtos:renderProdutos,automax:renderAutomax,conta:acctUI,rota:()=>{}}[v]||(()=>{}))()}
 function renderAllViews(){renderNav();renderView(view);if(!$('m').classList.contains('hide')&&mState&&mState.refresh)mState.refresh()}
 
 /* =================================================================
@@ -917,6 +917,45 @@ function copyText(){
 }
 function parseLoc(t){t=String(t||'').trim();if(!t)return null;let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/[?&](?:q|query|ll|destination|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
   if(m)return parseCoord(m[1]+', '+m[2]);return parseCoord(t)}
+/* ---------- busca no Google (Places) ---------- */
+const gKey=()=>String((CFG.googleKey||'').trim()||LS.get('gkey','')||'').trim();
+let gLoad=null,gFound={};
+function gLib(){
+  if(window.google&&google.maps&&google.maps.importLibrary)return google.maps.importLibrary('places');
+  if(!gLoad)gLoad=new Promise((ok,bad)=>{const cb='__ybG'+Date.now();window[cb]=()=>{ok();delete window[cb]};
+    window.gm_authFailure=()=>bad(new Error('A chave do Google foi recusada. Confira se ela libera este site e as APIs Maps JavaScript e Places (New).'));
+    const s=document.createElement('script');s.async=true;s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(gKey())}&v=weekly&libraries=places&language=pt-BR&region=BR&loading=async&callback=${cb}`;
+    s.onerror=()=>{gLoad=null;bad(new Error('Não consegui carregar o Google agora. Confira a internet.'))};document.head.appendChild(s)});
+  return gLoad.then(()=>google.maps.importLibrary('places'));
+}
+async function gSearch(q){
+  const out=$('gres');if(!out)return;out.innerHTML='<p class="hint">Buscando no Google…</p>';
+  try{
+    const lib=await gLib();
+    const {places}=await lib.Place.searchByText({textQuery:q+(/(florian|s[aã]o jos|palho|bigua|santo amaro|sc\b)/i.test(q)?'':' Grande Florianópolis SC'),
+      fields:['id','displayName','formattedAddress','addressComponents','location','nationalPhoneNumber','internationalPhoneNumber','rating','userRatingCount','websiteURI','businessStatus'],
+      locationBias:{center:{lat:-27.6,lng:-48.6},radius:50000},maxResultCount:6,language:'pt-BR',region:'br'});
+    gFound={};
+    if(!places||!places.length){out.innerHTML='<p class="hint">O Google não achou nada com esse nome. Tente outra grafia ou junte o bairro.</p>';return}
+    out.innerHTML='<ul class="list">'+places.map(p=>{const comp=t=>((p.addressComponents||[]).find(c=>(c.types||[]).includes(t))||{}).longText||'';
+      const g={id:p.id,n:p.displayName||'',a:p.formattedAddress||'',b:comp('sublocality_level_1')||comp('sublocality'),ci:comp('administrative_area_level_2'),tel:p.nationalPhoneNumber||p.internationalPhoneNumber||'',
+        la:p.location?+(+p.location.lat()).toFixed(6):null,lo:p.location?+(+p.location.lng()).toFixed(6):null,r:p.rating||'',rv:p.userRatingCount||'',site:p.websiteURI||'',fechado:p.businessStatus&&p.businessStatus!=='OPERATIONAL'};
+      gFound[g.id]=g;
+      return `<li><div class="nm">${esc(g.n)}</div><div class="meta">${esc(g.a)}</div><div class="meta">${g.tel?esc(g.tel):'sem telefone no Google'}${g.r?` · nota ${esc(String(g.r).replace('.',','))}${g.rv?' ('+esc(g.rv)+')':''}`:''}${g.fechado?' · <span class="late">marcado como fechado</span>':''}</div>
+<div class="acts"><button class="sm red" data-a="gCli" data-id="${esc(g.id)}">Cadastrar como cliente</button><a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g.n)}&query_place_id=${encodeURIComponent(g.id)}" target="_blank" rel="noopener">Ver no Maps</a></div></li>`}).join('')+'</ul>';
+  }catch(e){out.innerHTML=`<p class="msg warn">${esc((e&&e.message)||'Não consegui buscar no Google agora.')}</p>`;console.warn(e)}
+}
+function gCli(id){
+  const g=gFound[id];if(!g)return;
+  openForm(null,null);editing='g'+id;
+  $('fEmp').value=g.n;$('fWa').value=normW(g.tel);
+  $('fEnd').value=g.a;
+  $('fLoc').value=g.la!=null?`${g.la.toFixed(6)}, ${g.lo.toFixed(6)}`:'';
+  $('fObs').value=g.site?'Site: '+g.site:'';
+}
+function renderGKey(){const e=$('gkeyst');if(!e)return;const c=(CFG.googleKey||'').trim(),l=LS.get('gkey','');
+  e.textContent=c?'Chave do Google configurada no site (config.js).':l?'Chave do Google salva neste aparelho.':'Sem chave do Google: o botão abre a busca no Google Maps.';
+  $('gkeyRm').classList.toggle('hide',!l)}
 function setStart(s){st.start=s;save();renderStart();renderAvail()}
 function parseCoord(t){const m=String(t).match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);if(!m)return null;let la=+m[1],lo=+m[2];if(Math.abs(la)>Math.abs(lo))[la,lo]=[lo,la];if(la<-29||la>-26||lo<-50||lo>-47)return null;return{la,lo}}
 function pfind(){const q=un($('pq').value.trim());if(q.length<2){$('pres').classList.add('hide');return}
@@ -933,8 +972,9 @@ function cfind(){const raw=$('cq').value.trim(),q=un(raw),dg=raw.replace(/\D/g,'
   const show=m.slice(0,20);
   $('cqn').classList.remove('hide');$('cqn').textContent=m.length?(m.length>20?`${m.length} encontrados. Mostrando os 20 primeiros; escreva mais para filtrar.`:`${m.length} ${m.length===1?'encontrado':'encontrados'}.`):'Não está no mapeamento.';
   const gq=encodeURIComponent(raw+(/(florian|s[aã]o jos|palho|bigua|santo amaro|sc\b)/i.test(raw)?'':' Grande Florianópolis SC'));
-  const gm=`<li><div class="${m.length?'meta':'nm'}">${m.length?'Não achou o que procurava?':'Procurar “'+esc(raw)+'” no Google'}</div>${m.length?'':'<div class="meta">Abre a busca do Google Maps com o nome e a região. Se achar o lugar, volte aqui e cadastre como cliente: no cadastro dá para colar o link do Maps para guardar a localização.</div>'}
-<div class="acts"><a class="btn ${m.length?'sm':'main'}" href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">Procurar no Google Maps</a><button class="${m.length?'sm':''}" data-a="cliNome" data-q="${esc(raw)}">Cadastrar como cliente</button></div></li>`;
+  const hasG=!!gKey();
+  const gm=`<li id="gbox"><div class="${m.length?'meta':'nm'}">${m.length?'Não achou o que procurava?':'Procurar “'+esc(raw)+'” no Google'}</div>${m.length?'':`<div class="meta">${hasG?'Busca no Google o nome na Grande Florianópolis e traz endereço, telefone e localização para o cadastro.':'Para trazer os dados do Google direto para o cadastro, falta colocar a chave do Google em Conta. Por enquanto, este botão abre a busca no Google Maps.'}</div>`}
+<div class="acts">${hasG?`<button class="${m.length?'sm':'main'}" data-a="gSearch" data-q="${esc(raw)}">Buscar no Google</button>`:`<a class="btn ${m.length?'sm':'main'}" href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">Procurar no Google Maps</a>`}<button class="${m.length?'sm':''}" data-a="cliNome" data-q="${esc(raw)}">Cadastrar como cliente</button></div><div id="gres"></div></li>`;
   $('cres').innerHTML=show.map(r=>{const ph=r.w||r.t;return `<li><div class="nm">${esc(r.n)}</div>
 <div class="meta">${esc(r.c||'')}${r.c?' · ':''}${esc(r.b)} · ${esc(r.ci)}${ph?' · '+esc(ph):''}</div>${r.a?`<div class="meta">${esc(r.a)}</div>`:''}
 <div class="acts"><button data-cli="${esc(r.p)}" aria-pressed="${!!clients[r.p]}">${clients[r.p]?'Cliente ✓':'Cadastrar cliente'}</button>
@@ -951,6 +991,10 @@ document.addEventListener('click',e=>{
     switch(A){
     case'closeM':closeM();return;
     case'novoPedido':novoPedido();return;
+    case'gSearch':gSearch(t.dataset.q||'');return;
+    case'gCli':gCli(id);return;
+    case'gKeySave':{const v=$('gkeyIn').value.trim();if(!v){$('gkeyst').textContent='Cole a chave no campo antes de salvar.';return}LS.set('gkey',v);$('gkeyIn').value='';gLoad=null;renderGKey();if($('cq').value)cfind();return}
+    case'gKeyRm':LS.set('gkey','');renderGKey();if($('cq').value)cfind();return;
     case'cliNome':openForm(null,null);$('fEmp').value=t.dataset.q||'';return;
     case'novoPedidoC':novoPedido(id);return;
     case'verPed':verPedido(id,t.dataset.p);return;
