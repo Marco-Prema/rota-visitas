@@ -174,8 +174,8 @@ async function syncClients(){
   const {data:rows,error}=await sb.from(TB).select('id,data');if(error)throw error;
   const R={};for(const r of rows||[])R[r.id]=r.data;
   const up=[],del=[];const rc=R._cfg;delete R._cfg;
-  if(rc&&(+rc.upd||0)>cfgUpd){tpl=rc.tpl||DEFTPL;every=+rc.every||15;cfgUpd=+rc.upd;LS.set('tpl',tpl);LS.set('every',every);$('tpl').value=tpl;$('every').value=String(every)}
-  else if(!rc||cfgUpd>(+rc.upd||0))up.push({id:'_cfg',data:{tpl,every,upd:cfgUpd}});
+  if(rc&&(+rc.upd||0)>cfgUpd){tpl=rc.tpl||DEFTPL;every=+rc.every||15;cfgUpd=+rc.upd;LS.set('tpl',tpl);LS.set('every',every);$('tpl').value=tpl;$('every').value=String(every);if('gkey' in rc){LS.set('gkey',String(rc.gkey||''));gLoad=null;renderGKey()}}
+  else if(!rc||cfgUpd>(+rc.upd||0)||(!('gkey' in rc)&&LS.get('gkey','')))up.push({id:'_cfg',data:{tpl,every,gkey:LS.get('gkey',''),upd:cfgUpd}});
   for(const id in R){const L=clients[id],S=synced[id],r=R[id];
     if(!L){if(S)del.push(id);else clients[id]=r;continue}
     const lj=js(L),rj=js(r);if(lj===rj)continue;
@@ -954,7 +954,7 @@ function gCli(id){
   $('fObs').value=g.site?'Site: '+g.site:'';
 }
 function renderGKey(){const e=$('gkeyst');if(!e)return;const c=(CFG.googleKey||'').trim(),l=LS.get('gkey','');
-  e.textContent=c?'Chave do Google configurada no site (config.js).':l?'Chave do Google salva neste aparelho.':'Sem chave do Google: o botão abre a busca no Google Maps.';
+  e.textContent=c?'Chave do Google configurada no site (config.js).':l?(sbUser?'Chave do Google salva na sua conta: vale em todo aparelho em que você entrar.':'Chave do Google salva neste aparelho. Entre na sua conta para ela valer nos outros aparelhos.'):'Sem chave do Google: o botão abre a busca no Google.';
   $('gkeyRm').classList.toggle('hide',!l)}
 function setStart(s){st.start=s;save();renderStart();renderAvail()}
 function parseCoord(t){const m=String(t).match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);if(!m)return null;let la=+m[1],lo=+m[2];if(Math.abs(la)>Math.abs(lo))[la,lo]=[lo,la];if(la<-29||la>-26||lo<-50||lo>-47)return null;return{la,lo}}
@@ -993,8 +993,8 @@ document.addEventListener('click',e=>{
     case'novoPedido':novoPedido();return;
     case'gSearch':gSearch(t.dataset.q||'');return;
     case'gCli':gCli(id);return;
-    case'gKeySave':{const v=$('gkeyIn').value.trim();if(!v){$('gkeyst').textContent='Cole a chave no campo antes de salvar.';return}LS.set('gkey',v);$('gkeyIn').value='';gLoad=null;renderGKey();if($('cq').value)cfind();return}
-    case'gKeyRm':LS.set('gkey','');renderGKey();if($('cq').value)cfind();return;
+    case'gKeySave':{const v=$('gkeyIn').value.trim();if(!v){$('gkeyst').textContent='Cole a chave no campo antes de salvar.';return}LS.set('gkey',v);$('gkeyIn').value='';gLoad=null;cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);queueSync();renderGKey();if($('cq').value)cfind();return}
+    case'gKeyRm':LS.set('gkey','');gLoad=null;cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);queueSync();renderGKey();if($('cq').value)cfind();return;
     case'cliNome':openForm(null,null);$('fEmp').value=t.dataset.q||'';return;
     case'novoPedidoC':novoPedido(id);return;
     case'verPed':verPedido(id,t.dataset.p);return;
@@ -1050,7 +1050,7 @@ document.addEventListener('click',e=>{
     location.reload();return}
   if(t.id==='acOut'){if(!twoStep(t,'Confirmar saída')){$('acMsg').textContent='Ao sair, os dados saem deste aparelho e continuam salvos online.';return}
     if(dirty.size){$('acMsg').textContent='Ainda há alterações que não subiram. Toque em Atualizar agora antes de sair.';return}
-    sb.auth.signOut().catch(()=>{});sbUser=null;clients={};synced={};LS.set('clients',clients);LS.set('csync',synced);for(const c of COLS)db[c]={};cursor='';LS.set('cur','');persist();renderAllViews();if(route)renderRoute(false);acctUI();$('acMsg').textContent='Você saiu. Entre de novo para ver os dados.';return}
+    sb.auth.signOut().catch(()=>{});sbUser=null;clients={};synced={};LS.set('gkey','');gLoad=null;LS.set('clients',clients);LS.set('csync',synced);for(const c of COLS)db[c]={};cursor='';LS.set('cur','');persist();renderAllViews();if(route)renderRoute(false);acctUI();$('acMsg').textContent='Você saiu. Entre de novo para ver os dados.';return}
   if(t.id==='fCancel'){closeForm();return}
   if(t.id==='fDel'){if(!twoStep(t,'Confirmar remoção'))return;delete clients[editing];saveCli();closeForm();if(route)renderRoute(false);if($('cq').value)cfind();return}
   if(t.id==='tplbtn'){$('tplbox').classList.toggle('hide');return}
