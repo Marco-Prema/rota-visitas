@@ -175,7 +175,7 @@ async function syncClients(){
   const R={};for(const r of rows||[])R[r.id]=r.data;
   const up=[],del=[];const rc=R._cfg;delete R._cfg;
   // Chave do Google com data própria (gkeyUpd): vence a mais nova, independente do texto e da frequência.
-  const gUpd=()=>+LS.get('gkeyupd',0)||(LS.get('gkey','')?1:0),rgUpd=rc?+rc.gkeyUpd||0:0;
+  const gUpd=()=>+LS.get('gkeyupd',0)||(LS.get('gkey','')?1:0),rgUpd=rc?(+rc.gkeyUpd||(rc.gkey?1:0)):0;
   if(rc&&rgUpd>gUpd()){LS.set('gkey',String(rc.gkey||''));LS.set('gkeyupd',rgUpd);gLoad=null;renderGKey()}
   let pushCfg=!rc||cfgUpd>(+rc.upd||0);
   if(rc&&(+rc.upd||0)>cfgUpd){tpl=rc.tpl||DEFTPL;every=+rc.every||15;cfgUpd=+rc.upd;LS.set('tpl',tpl);LS.set('every',every);$('tpl').value=tpl;$('every').value=String(every)}
