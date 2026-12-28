@@ -174,8 +174,13 @@ async function syncClients(){
   const {data:rows,error}=await sb.from(TB).select('id,data');if(error)throw error;
   const R={};for(const r of rows||[])R[r.id]=r.data;
   const up=[],del=[];const rc=R._cfg;delete R._cfg;
-  if(rc&&(+rc.upd||0)>cfgUpd){tpl=rc.tpl||DEFTPL;every=+rc.every||15;cfgUpd=+rc.upd;LS.set('tpl',tpl);LS.set('every',every);$('tpl').value=tpl;$('every').value=String(every);if('gkey' in rc){LS.set('gkey',String(rc.gkey||''));gLoad=null;renderGKey()}}
-  else if(!rc||cfgUpd>(+rc.upd||0)||(!('gkey' in rc)&&LS.get('gkey','')))up.push({id:'_cfg',data:{tpl,every,gkey:LS.get('gkey',''),upd:cfgUpd}});
+  // Chave do Google com data própria (gkeyUpd): vence a mais nova, independente do texto e da frequência.
+  const gUpd=()=>+LS.get('gkeyupd',0)||(LS.get('gkey','')?1:0),rgUpd=rc?+rc.gkeyUpd||0:0;
+  if(rc&&rgUpd>gUpd()){LS.set('gkey',String(rc.gkey||''));LS.set('gkeyupd',rgUpd);gLoad=null;renderGKey()}
+  let pushCfg=!rc||cfgUpd>(+rc.upd||0);
+  if(rc&&(+rc.upd||0)>cfgUpd){tpl=rc.tpl||DEFTPL;every=+rc.every||15;cfgUpd=+rc.upd;LS.set('tpl',tpl);LS.set('every',every);$('tpl').value=tpl;$('every').value=String(every)}
+  if(gUpd()>rgUpd)pushCfg=true;
+  if(pushCfg)up.push({id:'_cfg',data:{tpl,every,gkey:LS.get('gkey',''),gkeyUpd:gUpd(),upd:cfgUpd}});
   for(const id in R){const L=clients[id],S=synced[id],r=R[id];
     if(!L){if(S)del.push(id);else clients[id]=r;continue}
     const lj=js(L),rj=js(r);if(lj===rj)continue;
@@ -993,8 +998,8 @@ document.addEventListener('click',e=>{
     case'novoPedido':novoPedido();return;
     case'gSearch':gSearch(t.dataset.q||'');return;
     case'gCli':gCli(id);return;
-    case'gKeySave':{const v=$('gkeyIn').value.trim();if(!v){$('gkeyst').textContent='Cole a chave no campo antes de salvar.';return}LS.set('gkey',v);$('gkeyIn').value='';gLoad=null;cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);queueSync();renderGKey();if($('cq').value)cfind();return}
-    case'gKeyRm':LS.set('gkey','');gLoad=null;cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);queueSync();renderGKey();if($('cq').value)cfind();return;
+    case'gKeySave':{const v=$('gkeyIn').value.trim();if(!v){$('gkeyst').textContent='Cole a chave no campo antes de salvar.';return}LS.set('gkey',v);LS.set('gkeyupd',Date.now());$('gkeyIn').value='';gLoad=null;queueSync();renderGKey();if($('cq').value)cfind();return}
+    case'gKeyRm':LS.set('gkey','');LS.set('gkeyupd',Date.now());gLoad=null;queueSync();renderGKey();if($('cq').value)cfind();return;
     case'cliNome':openForm(null,null);$('fEmp').value=t.dataset.q||'';return;
     case'novoPedidoC':novoPedido(id);return;
     case'verPed':verPedido(id,t.dataset.p);return;
@@ -1050,7 +1055,7 @@ document.addEventListener('click',e=>{
     location.reload();return}
   if(t.id==='acOut'){if(!twoStep(t,'Confirmar saída')){$('acMsg').textContent='Ao sair, os dados saem deste aparelho e continuam salvos online.';return}
     if(dirty.size){$('acMsg').textContent='Ainda há alterações que não subiram. Toque em Atualizar agora antes de sair.';return}
-    sb.auth.signOut().catch(()=>{});sbUser=null;clients={};synced={};LS.set('gkey','');gLoad=null;LS.set('clients',clients);LS.set('csync',synced);for(const c of COLS)db[c]={};cursor='';LS.set('cur','');persist();renderAllViews();if(route)renderRoute(false);acctUI();$('acMsg').textContent='Você saiu. Entre de novo para ver os dados.';return}
+    sb.auth.signOut().catch(()=>{});sbUser=null;clients={};synced={};LS.set('gkey','');LS.set('gkeyupd',0);gLoad=null;LS.set('clients',clients);LS.set('csync',synced);for(const c of COLS)db[c]={};cursor='';LS.set('cur','');persist();renderAllViews();if(route)renderRoute(false);acctUI();$('acMsg').textContent='Você saiu. Entre de novo para ver os dados.';return}
   if(t.id==='fCancel'){closeForm();return}
   if(t.id==='fDel'){if(!twoStep(t,'Confirmar remoção'))return;delete clients[editing];saveCli();closeForm();if(route)renderRoute(false);if($('cq').value)cfind();return}
   if(t.id==='tplbtn'){$('tplbox').classList.toggle('hide');return}
