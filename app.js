@@ -8,6 +8,11 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const un=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const LS={get(k,d){try{const v=localStorage.getItem('rv_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('rv_'+k,JSON.stringify(v))}catch(e){}}};
+// WhatsApp: no Android dá para escolher o app (comum ou Business) pelo pacote; no iPhone e no computador abre o wa.me.
+const ANDROID=/android/i.test(navigator.userAgent),WA_PKG={wa:'com.whatsapp',w4b:'com.whatsapp.w4b'};
+function waUrl(num,txt){const n=String(num||'').replace(/\D/g,''),q=txt?encodeURIComponent(txt):'',web=`https://wa.me/${n}${q?`?text=${q}`:''}`,app=LS.get('waapp','');
+  if(!ANDROID||!WA_PKG[app])return web;
+  return `intent://send/?phone=${n}${q?`&text=${q}`:''}#Intent;scheme=whatsapp;package=${WA_PKG[app]};S.browser_fallback_url=${encodeURIComponent(web)};end`}
 const DAY=864e5;
 const isoOf=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
 const today=()=>isoOf(new Date());
@@ -251,7 +256,7 @@ function go(){
   if(view==='rota'&&route)setTimeout(()=>drawMap(route.ids.map(id=>byId[id]).filter(Boolean)),0);
   scrollTo(0,0);
 }
-function renderView(v){if(v==='conta')renderGKey();({inicio:renderInicio,pedidos:renderPedidos,entregas:renderEntregas,clientes:renderClients,estoque:renderEstoque,receber:renderReceber,produtos:renderProdutos,automax:renderAutomax,conta:acctUI,rota:()=>{}}[v]||(()=>{}))()}
+function renderView(v){if(v==='conta'){renderGKey();const w=$('waApp');if(w)w.value=LS.get('waapp','')}({inicio:renderInicio,pedidos:renderPedidos,entregas:renderEntregas,clientes:renderClients,estoque:renderEstoque,receber:renderReceber,produtos:renderProdutos,automax:renderAutomax,conta:acctUI,rota:()=>{}}[v]||(()=>{}))()}
 function renderAllViews(){renderNav();renderView(view);if(!$('m').classList.contains('hide')&&mState&&mState.refresh)mState.refresh()}
 
 /* =================================================================
@@ -429,7 +434,7 @@ function verPedido(id,panel){
   const steps=['orcamento','confirmado','entregue'].map(k=>`<span class="${p.status===k?'on':''}">${STATUS[k]}</span>`).join('')+(p.status==='cancelado'?'<span class="on">Cancelado</span>':'');
   const rows=(p.itens||[]).map(i=>{const a=acertado(p,i.prod);return `<tr><td>${esc(prodName(i.prod))}</td><td class="n">${i.q}</td><td class="n">${dec(i.p)}</td><td class="n">${dec(i.q*i.p)}</td>${p.tipo==='consig'?`<td class="n">${a.v}</td><td class="n">${a.d}</td><td class="n"><b>${p.status==='entregue'?i.q-a.v-a.d:'–'}</b></td>`:''}</tr>`}).join('');
   const nfp=nfPend(p);
-  const wa=c.wa?`https://wa.me/${c.wa}?text=${encodeURIComponent(resumoCliente(p))}`:'';
+  const wa=c.wa?waUrl(c.wa,resumoCliente(p)):'';
   let act='';
   if(p.status==='orcamento')act+=`<button class="red" data-a="pConf" data-id="${p.id}">Confirmar pedido</button>`;
   if(p.status==='confirmado')act+=`<button class="red" data-a="pPanel" data-p="entrega" data-id="${p.id}">Marcar entregue</button>`;
@@ -539,7 +544,7 @@ function renderEntregas(){
   const P=live('pedidos');
   const pend=P.filter(p=>p.status==='confirmado').sort((a,b)=>(a.entPrev||'9').localeCompare(b.entPrev||'9'));
   $('entlist').innerHTML=pend.length?pend.map(p=>{const c=cliOf(p.cli)||{};const li=pedLine(p);
-    const ex=`${c.end?`<div class="meta">${esc(c.end)}</div>`:''}<div class="acts"><button class="red sm" data-a="verPed" data-p="entrega" data-id="${p.id}">Marcar entregue</button>${c.la!=null?`<a class="btn sm" href="https://www.google.com/maps/dir/?api=1&destination=${c.la},${c.lo}" target="_blank" rel="noopener">Maps</a><a class="btn sm" href="https://waze.com/ul?ll=${c.la},${c.lo}&navigate=yes" target="_blank" rel="noopener">Waze</a>`:c.end?`<a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.end)}" target="_blank" rel="noopener">Maps</a>`:''}${c.wa?`<a class="btn sm" href="https://wa.me/${esc(c.wa)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>`;
+    const ex=`${c.end?`<div class="meta">${esc(c.end)}</div>`:''}<div class="acts"><button class="red sm" data-a="verPed" data-p="entrega" data-id="${p.id}">Marcar entregue</button>${c.la!=null?`<a class="btn sm" href="https://www.google.com/maps/dir/?api=1&destination=${c.la},${c.lo}" target="_blank" rel="noopener">Maps</a><a class="btn sm" href="https://waze.com/ul?ll=${c.la},${c.lo}&navigate=yes" target="_blank" rel="noopener">Waze</a>`:c.end?`<a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.end)}" target="_blank" rel="noopener">Maps</a>`:''}${c.wa?`<a class="btn sm" href="${esc(waUrl(c.wa))}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>`;
     return li.replace(/<div class="acts">[\s\S]*?<\/div><\/li>$/,ex+'</li>')}).join(''):'<li class="empty">Nenhuma entrega pendente.</li>';
   const done=P.filter(p=>p.status==='entregue'&&p.entData&&daysTo(p.entData)>=-15).sort((a,b)=>b.entData.localeCompare(a.entData));
   $('entdone').innerHTML=done.length?done.map(pedLine).join(''):'<li class="empty">Nada entregue nos últimos 15 dias.</li>';
@@ -659,7 +664,7 @@ function renderReceber(){
     const txt=`Olá${c.nome?', '+first(c.nome):''}! Tudo bem? Passando para lembrar do pedido #${p.num} da Your Body, com ${brl(s)} em aberto${vv?`, vencimento ${dmy(vv)}`:''}. Qualquer dúvida, me chama. Obrigado!`;
     return `<li><div class="lh"><div><div class="nm">${esc(cliName(p))}</div><div class="meta">Pedido #${p.num} · ${TIPO[p.tipo]} · ${esc(p.forma||'')}</div></div><div class="v">${brl(s)}${pago(p)>0?`<div class="meta">de ${brl(fat(p))}</div>`:''}</div></div>
 <div class="meta">${vv?(late?`<span class="late">Venceu em ${dmy(vv)} (${-daysTo(vv)} ${-daysTo(vv)===1?'dia':'dias'})</span>`:daysTo(vv)===0?'<b>Vence hoje</b>':`Vence em ${dmy(vv)}`):'Sem vencimento'}</div>
-<div class="acts"><button class="red sm" data-a="verPed" data-p="receber" data-id="${p.id}">Registrar pagamento</button>${c.wa?`<a class="btn sm" href="https://wa.me/${esc(c.wa)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Lembrar no WhatsApp</a>`:''}<button class="sm" data-a="verPed" data-id="${p.id}">Abrir pedido</button></div></li>`}).join(''):'<li class="empty">Nada em aberto neste filtro.</li>';
+<div class="acts"><button class="red sm" data-a="verPed" data-p="receber" data-id="${p.id}">Registrar pagamento</button>${c.wa?`<a class="btn sm" href="${esc(waUrl(c.wa,txt))}" target="_blank" rel="noopener">Lembrar no WhatsApp</a>`:''}<button class="sm" data-a="verPed" data-id="${p.id}">Abrir pedido</button></div></li>`}).join(''):'<li class="empty">Nada em aberto neste filtro.</li>';
 }
 
 /* =================================================================
@@ -730,7 +735,7 @@ const dueAt=c=>day0(c.last)+every*DAY;
 const left=c=>Math.round((dueAt(c)-day0(Date.now()))/DAY);
 const fmtD=t=>new Date(t).toLocaleDateString('pt-BR');
 function msgFor(c){return tpl.replace(/\{nome\}/g,first(c.nome)||c.emp).replace(/\{empresa\}/g,c.emp)}
-const waLink=c=>`https://wa.me/${c.wa}?text=${encodeURIComponent(msgFor(c))}`;
+const waLink=c=>waUrl(c.wa,msgFor(c));
 let editing=null,cliReturn=false;
 function openForm(id,pid){
   const c=id?clients[id]:null,r=pid?byId[pid]:null;
@@ -889,7 +894,7 @@ ${r.a?`<div class="meta">${esc(r.a)}</div>`:''}${ph?`<div class="meta">Telefone:
 <div class="acts">
 <a class="btn" href="${esc(placeLink(r))}" target="_blank" rel="noopener">Maps</a>
 <a class="btn" href="${esc(wazeLink(r))}" target="_blank" rel="noopener">Waze</a>
-${r.w?`<a class="btn" href="https://wa.me/${esc(String(r.w).replace(/\D/g,''))}" target="_blank" rel="noopener">WhatsApp</a>`:''}
+${r.w?`<a class="btn" href="${esc(waUrl(r.w))}" target="_blank" rel="noopener">WhatsApp</a>`:''}
 <button data-v="${esc(r.p)}" aria-pressed="${v}">${v?'Visitado ✓':'Marcar visitado'}</button>
 <button data-cli="${esc(r.p)}" aria-pressed="${!!cl}">${cl?'Cliente ✓':'Cliente'}</button>
 ${cl?`<button data-a="novoPedidoC" data-id="${esc(r.p)}" class="red">Pedido</button>`:''}
@@ -991,6 +996,7 @@ function cfind(){const raw=$('cq').value.trim(),q=un(raw),dg=raw.replace(/\D/g,'
 document.addEventListener('click',e=>{
   if(e.target===$('sheet')){$('sheet').classList.add('hide');return}
   const t=e.target.closest('button,a,[data-go]');if(!t)return;
+  if(t.tagName==='A'&&(t.getAttribute('href')||'').startsWith('intent:')){e.preventDefault();const h=t.getAttribute('href');setTimeout(()=>{location.href=h},0)}
   const A=t.dataset.a;
   if(A){e.preventDefault();const id=t.dataset.id;
     switch(A){
@@ -1095,6 +1101,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='city'){st.city=t.value;$('bq').value='';save();renderBairros();return}
   if(t.id==='fTel'||t.id==='fList'||t.id==='fVis'||t.id==='fCli'){st.tel=$('fTel').checked;st.list=$('fList').checked;st.vis=$('fVis').checked;st.cli=$('fCli').checked;save();renderRotaAll();return}
   if(t.id==='lim'){st.lim=t.value;save();return}
+  if(t.id==='waApp'){LS.set('waapp',t.value);renderAllViews();return}
   if(t.id==='every'){every=+t.value;LS.set('every',every);cfgUpd=Date.now();LS.set('cfgupd',cfgUpd);saveCli();return}
   if(t.id==='clio'){renderClients();return}
   if(t.dataset.n){notes[t.dataset.n]=t.value;LS.set('notes',notes)}
